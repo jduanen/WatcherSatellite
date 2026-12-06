@@ -71,3 +71,5 @@ Testing/
 secrets.yaml
 .esphome/
 venv/
+
+hold/
