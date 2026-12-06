@@ -1,0 +1,15 @@
+# Rotary wheel (GPIO41/42) and its push button (IO expander pin 3).
+# Requires board.yaml (io_expander).
+
+sensor:
+  - platform: rotary_encoder
+    id: wheel
+    name: Wheel
+    pin_a: {number: GPIO41, mode: INPUT_PULLUP}
+    pin_b: {number: GPIO42, mode: INPUT_PULLUP}
+
+binary_sensor:
+  - platform: gpio
+    id: wheel_button
+    name: Wheel Button
+    pin: {tca9555: io_expander, number: 3, mode: INPUT, inverted: true}

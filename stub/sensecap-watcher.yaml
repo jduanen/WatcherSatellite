@@ -1,0 +1,35 @@
+# Paste this into HA's ESPHome Device Builder. Secrets come from the
+# Device Builder's secrets.yaml; the hardware config is pulled from git.
+substitutions:
+  name: sensecap-watcher
+  friendly_name: SenseCAP Watcher
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+
+captive_portal:
+
+packages:
+  watcher:
+    url: https://github.com/jduanen/WatcherSatellite
+    ref: main
+    refresh: 1d
+    files:
+      - packages/board.yaml
+      - packages/display.yaml
+      - packages/input.yaml
+      - packages/led.yaml

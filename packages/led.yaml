@@ -1,0 +1,15 @@
+# Single WS2812 status LED on GPIO40 (stands in for a satellite's LED ring).
+
+light:
+  - platform: esp32_rmt_led_strip
+    id: status_led
+    name: Status LED
+    pin: GPIO40
+    num_leds: 1
+    channel_colors: GRB
+    chipset: WS2812
+    effects:
+      - pulse:
+          name: Pulse
+          transition_length: 400ms
+          update_interval: 800ms

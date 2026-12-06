@@ -1,0 +1,72 @@
+# SenseCAP Watcher core board: SoC, buses, IO expander, power rails, backlight.
+# Pins verified against Seeed's BSP header (SenseCAP-Watcher-Firmware
+# components/sensecap-watcher/include/sensecap-watcher.h).
+
+esphome:
+  min_version: 2026.11.0
+
+esp32:
+  variant: esp32s3
+  flash_size: 32MB
+  framework:
+    type: esp-idf
+    advanced:
+      enable_idf_experimental_features: true
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  hardware_uart: UART0
+
+i2c:
+  # General bus: IO expander (PCA9535 @0x21), audio codecs, RTC
+  - id: main_i2c
+    sda: GPIO47
+    scl: GPIO48
+    frequency: 400kHz
+  # Touch controller bus
+  - id: touch_i2c
+    sda: GPIO39
+    scl: GPIO38
+    frequency: 400kHz
+
+spi:
+  - id: lcd_spi
+    interface: spi3
+    type: quad
+    clk_pin: GPIO7
+    data_pins: [GPIO9, GPIO1, GPIO14, GPIO13]
+
+# PCA9535 (register-compatible with TCA9555), BSP address "001" = 0x21
+tca9555:
+  - id: io_expander
+    i2c_id: main_i2c
+    address: 0x21
+
+switch:
+  - platform: gpio
+    id: system_power_hold
+    pin: {tca9555: io_expander, number: 10, mode: OUTPUT}
+    restore_mode: ALWAYS_ON
+    internal: true
+  - platform: gpio
+    id: lcd_power
+    pin: {tca9555: io_expander, number: 9, mode: OUTPUT}
+    restore_mode: ALWAYS_ON
+    internal: true
+
+output:
+  - platform: ledc
+    id: backlight_pwm
+    pin: GPIO8
+
+light:
+  - platform: monochromatic
+    id: backlight
+    name: Backlight
+    output: backlight_pwm
+    restore_mode: ALWAYS_ON
+    default_transition_length: 250ms
+    entity_category: config

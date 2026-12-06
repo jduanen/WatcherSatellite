@@ -1,0 +1,34 @@
+# 1.45" 412x412 round QSPI display + SPD2010 touch, with LVGL.
+# Requires board.yaml (lcd_spi, touch_i2c).
+
+display:
+  - platform: mipi_spi
+    id: watcher_display
+    model: SEEED-SENSECAP-WATCHER
+    spi_id: lcd_spi
+    update_interval: never
+    auto_clear_enabled: false
+
+touchscreen:
+  - platform: spd2010
+    id: watcher_touch
+    i2c_id: touch_i2c
+    display: watcher_display
+    update_interval: 20ms
+    on_touch:
+      - logger.log:
+          format: "Touch x=%d y=%d"
+          args: [touch.x, touch.y]
+
+lvgl:
+  displays: [watcher_display]
+  touchscreens: [watcher_touch]
+  buffer_size: 25%
+  bg_color: 0x000000
+  pages:
+    - id: hello_page
+      widgets:
+        - label:
+            align: CENTER
+            text_color: 0xFFFFFF
+            text: "Hello"
