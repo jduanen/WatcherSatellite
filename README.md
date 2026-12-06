@@ -310,6 +310,7 @@ Current: **Phase 5, settings UI**.
 * turn the wheel to move between items; press to select. On a slider or the
   assistant list, press to start editing, turn to change, press to finish.
   Touch works too.
+* the selected item has a cyan ring, which turns orange while editing
 * items
   - **Assistant**: the HA pipeline (LLM) to talk to; "Default" is HA's
     preferred pipeline. Applied 1.5 s after the selection stops changing.

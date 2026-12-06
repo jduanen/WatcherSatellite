@@ -138,7 +138,27 @@ script:
       - delay: 2s
       - lvgl.widget.hide: volume_label
 
+# Highlight for the focused settings item (the default is a faint 1-2 px
+# outline): thick cyan ring when focused, orange while editing a slider or
+# roller with the wheel. These widget types only appear on this page.
+.focus_ring: &focus_ring
+  focused:
+    outline_width: 4
+    outline_pad: 3
+    outline_color: 0x00E5FF
+    outline_opa: COVER
+  edited:
+    outline_width: 4
+    outline_pad: 3
+    outline_color: 0xFFA000
+    outline_opa: COVER
+
 lvgl:
+  theme:
+    button: *focus_ring
+    slider: *focus_ring
+    roller: *focus_ring
+    switch: *focus_ring
   encoders:
     - group: settings_group
       enter_button: nav_enter
