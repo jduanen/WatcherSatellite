@@ -4,6 +4,7 @@
 #
 # Tap the idle page to talk (HA's speech detection ends the request);
 # tap the listening/thinking pages to cancel; long-press the speaking page.
+# Long-press the idle page to open settings (settings.yaml).
 
 time:
   - platform: homeassistant
@@ -71,6 +72,8 @@ lvgl:
     - id: idle_page
       on_short_click:
         - script.execute: va_talk
+      on_long_press:
+        - lvgl.page.show: settings_page
       widgets:
         - obj:
             align: CENTER
@@ -92,6 +95,14 @@ lvgl:
             long_mode: WRAP
             styles: sub_text
             text: "Waiting for Home Assistant"
+        # Shown briefly when the wheel changes the volume (settings.yaml)
+        - label:
+            id: volume_label
+            align: CENTER
+            y: 90
+            styles: sub_text
+            hidden: true
+            text: ""
 
     - id: listening_page
       on_short_click:

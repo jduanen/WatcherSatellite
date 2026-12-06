@@ -1,4 +1,8 @@
 # Single WS2812 status LED on GPIO40 (stands in for a satellite's LED ring).
+#
+# "Status LED Indicator" switch (HA device page): enables/disables the
+# voice-assistant status colours. Other packages set the LED through the
+# led_show script, which does nothing while the switch is off.
 
 light:
   - platform: esp32_rmt_led_strip
@@ -13,3 +17,35 @@ light:
           name: Pulse
           transition_length: 400ms
           update_interval: 800ms
+
+switch:
+  - platform: template
+    id: led_enabled
+    name: Status LED Indicator
+    icon: mdi:led-on
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_off_action:
+      - light.turn_off: status_led
+
+script:
+  # Colour components 0.0-1.0; pulse selects the Pulse effect
+  - id: led_show
+    parameters:
+      r: float
+      g: float
+      b: float
+      pulse: bool
+    then:
+      - if:
+          condition:
+            switch.is_on: led_enabled
+          then:
+            - light.turn_on:
+                id: status_led
+                brightness: 60%
+                red: !lambda return r;
+                green: !lambda return g;
+                blue: !lambda return b;
+                effect: !lambda 'return pulse ? "Pulse" : "None";'

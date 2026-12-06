@@ -1,6 +1,6 @@
 # Push-to-talk voice assistant; drives the status LED and the UI pages.
 # Requires audio.yaml (va_mic, va_speaker), input.yaml (wheel_button),
-# led.yaml (status_led), ui.yaml (pages and labels).
+# led.yaml (status_led, led_show), ui.yaml (pages and labels).
 #
 # Hold the wheel button to talk, release when done. Releasing mutes the mic
 # rather than calling voice_assistant.stop: a stop request makes HA abort the
@@ -16,6 +16,10 @@
 # new request starts within conversation_timeout of the previous one.
 
 globals:
+  # Push-to-talk on the wheel button; off while the settings page is open
+  - id: ptt_enabled
+    type: bool
+    initial_value: "true"
   - id: va_error
     type: bool
     initial_value: "false"
@@ -69,14 +73,14 @@ voice_assistant:
     - lvgl.label.update: {id: heard_label, text: ""}
     - lvgl.label.update: {id: reply_label, text: ""}
     - lvgl.page.show: listening_page
-    - light.turn_on: {id: status_led, red: 0%, green: 0%, blue: 100%, brightness: 60%, effect: none}
+    - script.execute: {id: led_show, r: 0.0, g: 0.0, b: 1.0, pulse: false}
   on_stt_vad_end:
     - if:
         condition:
           lambda: return !id(va_cancelled);
         then:
           - lvgl.page.show: thinking_page
-          - light.turn_on: {id: status_led, red: 100%, green: 60%, blue: 0%, brightness: 60%, effect: Pulse}
+          - script.execute: {id: led_show, r: 1.0, g: 0.6, b: 0.0, pulse: true}
   on_stt_end:
     - logger.log:
         format: "VA heard: %s"
@@ -97,7 +101,7 @@ voice_assistant:
         then:
           - globals.set: {id: va_replied, value: "true"}
           - lvgl.page.show: speaking_page
-          - light.turn_on: {id: status_led, red: 0%, green: 100%, blue: 0%, brightness: 60%, effect: none}
+          - script.execute: {id: led_show, r: 0.0, g: 1.0, b: 0.0, pulse: false}
   on_error:
     - globals.set: {id: va_error, value: "true"}
     - logger.log:
@@ -107,7 +111,7 @@ voice_assistant:
         id: error_label
         text: !lambda return message.c_str();
     - lvgl.page.show: error_page
-    - light.turn_on: {id: status_led, red: 100%, green: 0%, blue: 0%, brightness: 60%, effect: none}
+    - script.execute: {id: led_show, r: 1.0, g: 0.0, b: 0.0, pulse: false}
     - delay: 3s
     - light.turn_off: status_led
     - lvgl.page.show: idle_page
@@ -132,10 +136,14 @@ binary_sensor:
   - id: !extend wheel_button
     on_press:
       - if:
-          condition: voice_assistant.is_running
+          condition:
+            lambda: return id(ptt_enabled);
           then:
-            - script.execute: va_cancel
-          else:
-            - script.execute: va_talk
+            - if:
+                condition: voice_assistant.is_running
+                then:
+                  - script.execute: va_cancel
+                else:
+                  - script.execute: va_talk
     on_release:
       - microphone.mute: va_mic

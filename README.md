@@ -86,10 +86,11 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/board.yaml` | ESP32-S3, PSRAM, I2C/SPI buses, IO expander, power rails, backlight |
 | `packages/display.yaml` | Round QSPI display, SPD2010 touch, LVGL |
 | `packages/input.yaml` | Rotary wheel (`wheel` sensor) and wheel button (`wheel_button`) |
-| `packages/led.yaml` | WS2812 status LED (`status_led`) |
+| `packages/led.yaml` | WS2812 status LED (`status_led`), "Status LED Indicator" enable switch, `led_show` script |
 | `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power; boots at 75% volume (0 dB on the DAC, the maximum without clipping) |
 | `packages/voice.yaml` | Push-to-talk `voice_assistant` (`va`), `va_talk`/`va_cancel` scripts, 5 min conversation timeout; drives LED and UI pages |
 | `packages/ui.yaml` | LVGL status pages (idle, listening, thinking, speaking, error) and clock |
+| `packages/settings.yaml` | Settings page (assistant, volume, brightness, status LED, new chat), wheel as LVGL encoder, "Volume" entity |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup
@@ -263,10 +264,10 @@ cp secrets.yaml.example secrets.yaml   # then fill in real values
 ## Status
 
 Built in phases (board → audio → push-to-talk LLM chat → status display →
-settings UI). Phases 1 (board bring-up), 2 (audio) and 3 (push-to-talk LLM
-chat) work on the device: hold-to-talk gets a clean spoken reply from the
-Ollama pipeline, the status LED follows each stage, and chat context carries
-over between questions. Current: **Phase 4, status display**.
+settings UI). Phases 1-4 work on the device: hold-to-talk or tap-to-talk gets
+a clean spoken reply from the Ollama pipeline, chat context carries over
+between questions, and the status LED and screen follow each stage.
+Current: **Phase 5, settings UI**.
 
 ### Using push-to-talk
 * hold the wheel button, speak, release
@@ -298,6 +299,29 @@ over between questions. Current: **Phase 4, status display**.
     the button is less likely to end the request early
 * in the Ollama integration options, "Max history messages" limits how much of
   the chat the LLM sees
+* **Status LED Indicator** switch (device page, Configuration): turns the
+  status LED colours on/off
+
+### Settings
+* long-press the idle page to open; "Done" returns to idle
+* turn the wheel to move between items; press to select. On a slider or the
+  assistant list, press to start editing, turn to change, press to finish.
+  Touch works too.
+* items
+  - **Assistant**: the HA pipeline (LLM) to talk to; "Default" is HA's
+    preferred pipeline. Applied 1.5 s after the selection stops changing.
+  - **Volume**: 0-100 % (also the **Volume** entity in HA); 0 % is silent,
+    1-100 % spans -48..0 dB on the DAC
+  - **Brightness**: backlight, 10-100 % (kept across reboots)
+  - **Status LED**: same as the Status LED Indicator switch
+  - **New chat**: forget the current conversation now
+* on the idle page, turning the wheel changes the volume
+* HA requirements for **Assistant**
+  - ESPHome integration → device → Configure: enable **Allow the device to
+    perform Home Assistant actions**
+  - the device's assistant select must be `select.sensecap_watcher_assistant`;
+    if HA named it differently, set `assistant_select` under `substitutions:`
+    in the stub
 
 ## Links
 * open-source HW documentation and firmware binaries

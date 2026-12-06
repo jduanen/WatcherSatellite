@@ -1,0 +1,286 @@
+# Settings page: assistant (LLM pipeline), volume, brightness, status LED,
+# new chat. Requires ui.yaml, voice.yaml, audio.yaml, led.yaml, input.yaml.
+#
+# Open: long-press the idle page. Navigate: turn the wheel to move focus,
+# press to select/edit (on a slider or roller, turn to change, press again to
+# finish). Touch also works. "Done" returns to the idle page.
+# On the idle page, turning the wheel changes the volume.
+#
+# The wheel is an LVGL encoder: rotation always feeds LVGL (outside this page
+# it only moves focus among hidden widgets), but the enter key (nav_enter)
+# mirrors the wheel button only while this page is showing, so the button
+# stays push-to-talk everywhere else.
+#
+# Assistant: lists the pipelines from this device's "Assistant" select entity
+# in HA and sets it via a HA action. Requires "Allow the device to perform
+# Home Assistant actions" in the ESPHome integration's device options.
+
+substitutions:
+  # HA entity ID of this device's assistant pipeline select; override in the
+  # stub if HA named it differently
+  assistant_select: select.sensecap_watcher_assistant
+
+globals:
+  # Pipeline option values in roller order ("preferred" = HA's default)
+  - id: pipelines
+    type: std::vector<std::string>
+
+binary_sensor:
+  - platform: template
+    id: nav_enter
+    internal: true
+  - id: !extend wheel_button
+    on_press:
+      - if:
+          condition:
+            lambda: return id(settings_page)->is_showing();
+          then:
+            - binary_sensor.template.publish: {id: nav_enter, state: ON}
+    on_release:
+      - binary_sensor.template.publish: {id: nav_enter, state: OFF}
+
+sensor:
+  - id: !extend wheel
+    on_clockwise:
+      - if:
+          condition:
+            lambda: return id(idle_page)->is_showing();
+          then:
+            - number.set:
+                id: volume_number
+                value: !lambda return std::min(100.0f, id(volume_number).state + 5);
+            - script.execute: show_volume
+    on_anticlockwise:
+      - if:
+          condition:
+            lambda: return id(idle_page)->is_showing();
+          then:
+            - number.set:
+                id: volume_number
+                value: !lambda return std::max(0.0f, id(volume_number).state - 5);
+            - script.execute: show_volume
+
+text_sensor:
+  - platform: homeassistant
+    id: ha_pipeline_options
+    entity_id: ${assistant_select}
+    attribute: options
+    internal: true
+    on_value:
+      # HA sends the list as a Python repr, e.g. "['preferred', 'Ollama']"
+      - lambda: |-
+          std::vector<std::string> v;
+          size_t i = 0;
+          while (i < x.size()) {
+            char q = x[i];
+            if (q != '\'' && q != '"') { i++; continue; }
+            std::string item;
+            size_t j = i + 1;
+            while (j < x.size() && x[j] != q) {
+              if (x[j] == '\\' && j + 1 < x.size()) j++;
+              item += x[j++];
+            }
+            v.push_back(item);
+            i = j + 1;
+          }
+          if (v.empty()) return;
+          id(pipelines) = v;
+          std::string shown;
+          for (size_t k = 0; k < v.size(); k++) {
+            if (k) shown += "\n";
+            shown += (v[k] == "preferred") ? "Default" : v[k];
+          }
+          lv_roller_set_options(id(llm_roller)->obj, shown.c_str(), LV_ROLLER_MODE_NORMAL);
+      - script.execute: sync_roller
+  - platform: homeassistant
+    id: ha_pipeline_current
+    entity_id: ${assistant_select}
+    internal: true
+    on_value:
+      - script.execute: sync_roller
+
+number:
+  - platform: lvgl
+    id: volume_number
+    name: Volume
+    icon: mdi:volume-high
+    widget: volume_slider
+    restore_value: true
+    on_value:
+      - script.execute: apply_volume
+
+script:
+  # Show HA's current pipeline in the roller
+  - id: sync_roller
+    then:
+      - lambda: |-
+          const auto &cur = id(ha_pipeline_current).state;
+          for (size_t k = 0; k < id(pipelines).size(); k++)
+            if (id(pipelines)[k] == cur)
+              lv_roller_set_selected(id(llm_roller)->obj, k, LV_ANIM_OFF);
+  # Apply the roller choice once it stops changing
+  - id: apply_pipeline
+    mode: restart
+    then:
+      - delay: 1500ms
+      - if:
+          condition:
+            lambda: |-
+              size_t k = lv_roller_get_selected(id(llm_roller)->obj);
+              return k < id(pipelines).size() && id(pipelines)[k] != id(ha_pipeline_current).state;
+          then:
+            - homeassistant.action:
+                action: select.select_option
+                data:
+                  entity_id: ${assistant_select}
+                  option: !lambda return id(pipelines)[lv_roller_get_selected(id(llm_roller)->obj)];
+  # 0-100 % -> DAC 0 (silent) or -48 dB..0 dB (0.5 dB steps); see audio.yaml
+  - id: apply_volume
+    then:
+      - speaker.volume_set:
+          id: va_speaker
+          volume: !lambda |-
+            float p = id(volume_number).state;
+            if (std::isnan(p)) p = 100;
+            return p <= 0 ? 0.0f : (96.0f + p * 0.95f) / 255.0f;
+  # Briefly show the volume on the idle page
+  - id: show_volume
+    mode: restart
+    then:
+      - lvgl.label.update:
+          id: volume_label
+          text: !lambda return str_sprintf("Volume %.0f%%", id(volume_number).state);
+      - lvgl.widget.show: volume_label
+      - delay: 2s
+      - lvgl.widget.hide: volume_label
+
+esphome:
+  on_boot:
+    # After audio.yaml's 0 dB default (priority -100)
+    priority: -200
+    then:
+      - script.execute: apply_volume
+
+lvgl:
+  encoders:
+    - group: settings_group
+      enter_button: nav_enter
+      sensor: wheel
+  pages:
+    - id: settings_page
+      on_load:
+        - globals.set: {id: ptt_enabled, value: "false"}
+        - lvgl.slider.update:
+            id: brightness_slider
+            value: !lambda return id(backlight).current_values.get_brightness() * 100;
+        - lvgl.widget.update:
+            id: led_switch
+            state:
+              checked: !lambda return id(led_enabled).state;
+        - lvgl.label.update: {id: settings_msg, text: ""}
+        - lambda: lv_obj_scroll_to_y(id(settings_list), 0, LV_ANIM_OFF);
+        - lvgl.widget.focus: llm_roller
+      on_unload:
+        - lambda: lv_group_set_editing(id(settings_group), false);
+        - globals.set: {id: ptt_enabled, value: "true"}
+      widgets:
+        - obj:
+            align: CENTER
+            styles: ring_base
+            clickable: false
+            border_color: 0x9E9E9E
+        - obj:
+            id: settings_list
+            align: CENTER
+            width: 300
+            height: 330
+            bg_opa: TRANSP
+            border_width: 0
+            scrollbar_mode: AUTO
+            layout:
+              type: flex
+              pad_row: 10
+              flex_flow: COLUMN
+              flex_align_cross: CENTER
+            widgets:
+              - label:
+                  styles: big_text
+                  text: "Settings"
+              - label:
+                  styles: sub_text
+                  text: "Assistant"
+              - roller:
+                  id: llm_roller
+                  group: settings_group
+                  scroll_on_focus: true
+                  width: 260
+                  visible_row_count: 3
+                  options: ["Loading..."]
+                  on_value:
+                    - script.execute: apply_pipeline
+              - label:
+                  styles: sub_text
+                  text: "Volume"
+              - slider:
+                  id: volume_slider
+                  group: settings_group
+                  scroll_on_focus: true
+                  width: 230
+                  min_value: 0
+                  max_value: 100
+                  value: 100
+              - label:
+                  styles: sub_text
+                  text: "Brightness"
+              - slider:
+                  id: brightness_slider
+                  group: settings_group
+                  scroll_on_focus: true
+                  width: 230
+                  min_value: 10
+                  max_value: 100
+                  value: 100
+                  on_value:
+                    - light.turn_on:
+                        id: backlight
+                        brightness: !lambda return x / 100.0f;
+              - label:
+                  styles: sub_text
+                  text: "Status LED"
+              - switch:
+                  id: led_switch
+                  group: settings_group
+                  scroll_on_focus: true
+                  on_change:
+                    - if:
+                        condition:
+                          lambda: return x;
+                        then:
+                          - switch.turn_on: led_enabled
+                        else:
+                          - switch.turn_off: led_enabled
+              - button:
+                  group: settings_group
+                  scroll_on_focus: true
+                  width: 180
+                  on_click:
+                    - lambda: id(va).reset_conversation_id();
+                    - lvgl.label.update: {id: settings_msg, text: "New chat started"}
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "New chat"
+              - label:
+                  id: settings_msg
+                  styles: sub_text
+                  text: ""
+              - button:
+                  group: settings_group
+                  scroll_on_focus: true
+                  width: 180
+                  on_click:
+                    - lvgl.page.show: idle_page
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: "Done"

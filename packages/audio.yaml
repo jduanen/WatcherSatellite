@@ -3,7 +3,8 @@
 #
 # Speaker volume maps linearly onto the ES8311 DAC volume register:
 # 1.0 = 0xFF = +32 dB digital gain (clips), 0.75 = 0xBF = 0 dB.
-# Boot at 0 dB; never exceed 75%.
+# Boot at 0 dB; never exceed 75%. The user Volume (settings.yaml) maps
+# 0-100 % onto 0 (silent) or -48..0 dB.
 
 esphome:
   on_boot:
