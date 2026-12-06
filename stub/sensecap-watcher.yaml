@@ -34,3 +34,5 @@ packages:
       - packages/display.yaml
       - packages/input.yaml
       - packages/led.yaml
+      - packages/audio.yaml
+      - packages/audio_test.yaml

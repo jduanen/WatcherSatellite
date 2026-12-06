@@ -1,0 +1,48 @@
+# Audio: ES7243E mic ADC + ES8311 speaker DAC on one I2S bus, speaker amp power.
+# Requires board.yaml (main_i2c, io_expander).
+
+switch:
+  - platform: gpio
+    id: speaker_amp_power
+    pin: {tca9555: io_expander, number: 12, mode: OUTPUT}
+    restore_mode: ALWAYS_ON
+    internal: true
+
+audio_adc:
+  - platform: es7243e
+    id: mic_adc
+    i2c_id: main_i2c
+    address: 0x14
+
+audio_dac:
+  - platform: es8311
+    id: spk_dac
+    i2c_id: main_i2c
+
+i2s_audio:
+  - id: i2s_bus
+    i2s_mclk_pin: GPIO10
+    i2s_bclk_pin: GPIO11
+    i2s_lrclk_pin: GPIO12
+
+microphone:
+  - platform: i2s_audio
+    id: va_mic
+    i2s_audio_id: i2s_bus
+    adc_type: external
+    i2s_din_pin: GPIO15
+    pdm: false
+    channel: right
+    sample_rate: 16000
+    bits_per_sample: 16bit
+
+speaker:
+  - platform: i2s_audio
+    id: va_speaker
+    i2s_audio_id: i2s_bus
+    dac_type: external
+    i2s_dout_pin: GPIO16
+    audio_dac: spk_dac
+    channel: mono
+    sample_rate: 16000
+    bits_per_sample: 16bit

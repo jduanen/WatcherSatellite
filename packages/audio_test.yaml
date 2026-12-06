@@ -1,0 +1,44 @@
+# TEMPORARY Phase 2 audio tests; replaced by voice.yaml in Phase 3.
+# Requires audio.yaml (va_mic, va_speaker).
+#  - "Test Tone" button: plays a short tune on the speaker.
+#  - "Assist Test" button: one voice_assistant run; speak after pressing, it
+#    stops on silence. STT text and TTS reply are logged and the reply is played.
+
+rtttl:
+  id: tone
+  speaker: va_speaker
+
+voice_assistant:
+  id: va
+  microphone:
+    microphone: va_mic
+    channels: 0
+  speaker: va_speaker
+  on_listening:
+    - logger.log: "VA: listening"
+  on_stt_end:
+    - logger.log:
+        format: "VA heard: %s"
+        args: [x.c_str()]
+  on_tts_start:
+    - logger.log:
+        format: "VA reply: %s"
+        args: [x.c_str()]
+  on_error:
+    - logger.log:
+        format: "VA error %s: %s"
+        args: [code.c_str(), message.c_str()]
+  on_end:
+    - logger.log: "VA: end"
+
+button:
+  - platform: template
+    name: Test Tone
+    entity_category: diagnostic
+    on_press:
+      - rtttl.play: "scale:d=4,o=5,b=160:c,d,e,f,g,a,b,c6"
+  - platform: template
+    name: Assist Test
+    entity_category: diagnostic
+    on_press:
+      - voice_assistant.start:

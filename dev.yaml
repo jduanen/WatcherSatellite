@@ -28,3 +28,5 @@ packages:
   display: !include packages/display.yaml
   input: !include packages/input.yaml
   led: !include packages/led.yaml
+  audio: !include packages/audio.yaml
+  audio_test: !include packages/audio_test.yaml
