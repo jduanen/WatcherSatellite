@@ -41,4 +41,7 @@ button:
     name: Assist Test
     entity_category: diagnostic
     on_press:
+      - logger.log:
+          format: "Assist Test pressed (VA running=%d)"
+          args: [id(va).is_running()]
       - voice_assistant.start:
