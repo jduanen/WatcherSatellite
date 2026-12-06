@@ -340,6 +340,13 @@ Current: **Phase 5, settings UI**.
     loses power, so the device reboots and then shows "On USB power: unplug
     to power off"
 * power on: hold the wheel button about 3 s
+* low battery (only while not charging):
+  - at 15 % the battery level turns red, and if the device is idle a
+    "Battery low" notice shows once
+  - at 5 % for about 90 s it powers itself off, so the battery is never run
+    flat (a flat battery can't power the device on; plug in USB to recover)
+  - levels are `battery_warn_level` / `battery_off_level` substitutions in
+    `packages/power.yaml`; override them in the stub's `substitutions:`
 
 ## Links
 * open-source HW documentation and firmware binaries

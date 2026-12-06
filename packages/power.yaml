@@ -7,8 +7,23 @@
 # display loses power and can't be brought back without re-initializing, so
 # the device reboots and then shows an "On USB power" message.
 # Power on: hold the wheel button ~3 s (handled in hardware).
+#
+# Low battery (only while not charging): at battery_warn_level the battery
+# label turns red and, if the device is idle, a "Battery low" notice shows
+# once. At battery_off_level for 3 readings in a row (~90 s, so a brief sag
+# under speaker load doesn't count) the device powers off.
+
+substitutions:
+  battery_warn_level: "15"   # %
+  battery_off_level: "5"     # % (Seeed's curve: 0 % = 3.44 V, 5 % = 3.47 V)
 
 globals:
+  - id: low_warned
+    type: bool
+    initial_value: "false"
+  - id: low_count
+    type: int
+    initial_value: "0"
   # Set just before the USB-power reboot so the next boot can explain it
   - id: power_off_failed
     type: bool
@@ -60,6 +75,7 @@ sensor:
             float p = (-mv * mv + 9016.0f * mv - 19189000.0f) / 10000.0f;
             return std::max(0.0f, std::min(100.0f, p));
       - script.execute: update_battery_label
+      - script.execute: check_battery
   - platform: template
     id: battery_level
     name: Battery Level
@@ -97,6 +113,45 @@ script:
             if (std::isnan(id(battery_level).state)) return std::string("");
             return std::string(id(charging).state ? LV_SYMBOL_CHARGE " " : "") +
                    str_sprintf("%.0f%%", id(battery_level).state);
+      - lambda: |-
+          bool low = !id(charging).state && id(battery_level).state <= ${battery_warn_level};
+          lv_obj_set_style_text_color(id(battery_label),
+              lv_color_hex(low ? 0xFF3030 : 0xAAAAAA), LV_PART_MAIN);
+  - id: check_battery
+    then:
+      - lambda: |-
+          // Ignore implausible readings (ADC failure) and charging
+          bool on_battery = !id(charging).state && id(battery_voltage).state > 2.5f;
+          float lvl = id(battery_level).state;
+          if (on_battery && lvl <= ${battery_off_level}) id(low_count)++;
+          else id(low_count) = 0;
+          if (!on_battery || lvl > ${battery_warn_level} + 5) id(low_warned) = false;
+      - if:
+          condition:
+            lambda: return id(low_count) >= 3;
+          then:
+            - script.execute: power_off
+            - lvgl.label.update: {id: power_label, text: "Battery empty\nPowering off..."}
+          else:
+            - if:
+                condition:
+                  lambda: |-
+                    return !id(low_warned) && !id(charging).state &&
+                           id(battery_level).state <= ${battery_warn_level};
+                then:
+                  - globals.set: {id: low_warned, value: "true"}
+                  - if:
+                      condition:
+                        lambda: return id(idle_page)->is_showing();
+                      then:
+                        - lvgl.page.show: power_page
+                        - lvgl.label.update: {id: power_label, text: "Battery low\nPlease charge"}
+                        - delay: 4s
+                        - if:
+                            condition:
+                              lambda: return id(power_page)->is_showing();
+                            then:
+                              - lvgl.page.show: idle_page
   - id: power_off
     mode: single
     then:
