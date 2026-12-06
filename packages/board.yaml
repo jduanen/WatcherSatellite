@@ -4,6 +4,21 @@
 
 esphome:
   min_version: 2026.11.0
+  on_boot:
+    # Power-cycle the LCD before the display is set up (expander = 900,
+    # switches = 800, display = 600). The panel has no reset pin and the
+    # expander keeps its outputs across an ESP32 reboot, so a panel left in a
+    # bad state (e.g. by a brief power loss) would otherwise stay black.
+    # Seeed's firmware does the same at boot. Blocking delays on purpose: an
+    # automation delay would let the display start before power is back.
+    priority: 850
+    then:
+      - lambda: |-
+          id(io_expander).pin_mode(9, gpio::FLAG_OUTPUT);
+          id(io_expander).digital_write(9, false);
+          delay(100);
+          id(io_expander).digital_write(9, true);
+          delay(100);
 
 esp32:
   variant: esp32s3
