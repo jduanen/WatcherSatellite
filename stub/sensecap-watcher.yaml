@@ -27,7 +27,7 @@ packages:
   watcher:
     url: https://github.com/jduanen/WatcherSatellite
     ref: main
-    refresh: 1d
+    refresh: 0s   # re-pull on every build; raise (e.g. 1d) once stable
     files:
       - packages/board.yaml
       - packages/display.yaml

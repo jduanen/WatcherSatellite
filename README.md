@@ -101,8 +101,9 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
    computer"
   * after that, updates go over the air
 
-* N.B. to pick up new commits sooner than the 1-day `refresh`, clean build files
-   in the Device Builder before installing
+* N.B. the stub uses `refresh: 0s`, so every validate/compile re-pulls the
+   packages from git; a larger value (e.g. `1d`) caches the clone, and new
+   commits won't be seen until it expires
 
 ### Local (optional)
 ```bash
