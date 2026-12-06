@@ -1,0 +1,70 @@
+# Push-to-talk voice assistant with satellite-style status LED.
+# Requires audio.yaml (va_mic, va_speaker), input.yaml (wheel_button), led.yaml (status_led).
+#
+# Hold the wheel button to talk, release when done. Releasing mutes the mic
+# rather than calling voice_assistant.stop: a stop request makes HA abort the
+# pipeline (no reply), while silence lets HA's speech detection end the request
+# normally. Pressing while a request or reply is in progress cancels it.
+#
+# Chat context: HA keeps the conversation (and the LLM's history) as long as a
+# new request starts within conversation_timeout of the previous one.
+
+globals:
+  - id: va_error
+    type: bool
+    initial_value: "false"
+
+voice_assistant:
+  id: va
+  microphone:
+    microphone: va_mic
+    channels: 0
+  speaker: va_speaker
+  noise_suppression_level: 2
+  auto_gain: 31dBFS
+  volume_multiplier: 2.0
+  conversation_timeout: 5min
+  on_listening:
+    - globals.set: {id: va_error, value: "false"}
+    - light.turn_on: {id: status_led, red: 0%, green: 0%, blue: 100%, brightness: 60%, effect: none}
+  on_stt_vad_end:
+    - light.turn_on: {id: status_led, red: 100%, green: 60%, blue: 0%, brightness: 60%, effect: Pulse}
+  on_stt_end:
+    - logger.log:
+        format: "VA heard: %s"
+        args: [x.c_str()]
+  on_tts_start:
+    - logger.log:
+        format: "VA reply: %s"
+        args: [x.c_str()]
+    - light.turn_on: {id: status_led, red: 0%, green: 100%, blue: 0%, brightness: 60%, effect: none}
+  on_error:
+    - globals.set: {id: va_error, value: "true"}
+    - logger.log:
+        format: "VA error %s: %s"
+        args: [code.c_str(), message.c_str()]
+    - light.turn_on: {id: status_led, red: 100%, green: 0%, blue: 0%, brightness: 60%, effect: none}
+    - delay: 2s
+    - light.turn_off: status_led
+  on_end:
+    # on_end fires when the pipeline ends, before the reply finishes playing
+    - wait_until:
+        not: voice_assistant.is_running
+    - if:
+        condition:
+          lambda: return !id(va_error);
+        then:
+          - light.turn_off: status_led
+
+binary_sensor:
+  - id: !extend wheel_button
+    on_press:
+      - if:
+          condition: voice_assistant.is_running
+          then:
+            - voice_assistant.stop:
+          else:
+            - microphone.unmute: va_mic
+            - voice_assistant.start:
+    on_release:
+      - microphone.mute: va_mic

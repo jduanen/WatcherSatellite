@@ -87,7 +87,7 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/input.yaml` | Rotary wheel (`wheel` sensor) and wheel button (`wheel_button`) |
 | `packages/led.yaml` | WS2812 status LED (`status_led`) |
 | `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power |
-| `packages/audio_test.yaml` | Temporary Phase 2 tests: "Test Tone" and "Assist Test" diagnostic buttons (replaced by `voice.yaml` in Phase 3) |
+| `packages/voice.yaml` | Push-to-talk `voice_assistant` (`va`) on the wheel button, 5 min conversation timeout, status LED states |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup
@@ -263,7 +263,24 @@ cp secrets.yaml.example secrets.yaml   # then fill in real values
 Built in phases (board → audio → push-to-talk LLM chat → status display →
 settings UI). Phases 1 (board bring-up) and 2 (audio) are verified on the
 device: the speaker plays a test tone, and an Assist run turns speech into
-text and plays the spoken reply. Next: **Phase 3, push-to-talk LLM chat**.
+text and plays the spoken reply. Current: **Phase 3, push-to-talk LLM chat**.
+
+### Using push-to-talk
+* hold the wheel button, speak, release
+  - release mutes the mic; HA's speech detection then ends the request
+    (about a second) and the reply is spoken
+  - `voice_assistant.stop` is not used on release because HA treats a stop
+    request as an abort and gives no reply
+* press while a request or reply is in progress to cancel it
+* follow-up questions within 5 minutes of the last one continue the same chat
+* status LED: off = idle, blue = listening, pulsing amber = thinking,
+  green = speaking, red (2 s) = error
+* HA-side settings on the device page
+  - **Assistant**: the pipeline that uses the Ollama conversation agent
+  - **Finished speaking detection**: `Relaxed`, so a pause while still holding
+    the button is less likely to end the request early
+* in the Ollama integration options, "Max history messages" limits how much of
+  the chat the LLM sees
 
 ## Links
 * open-source HW documentation and firmware binaries

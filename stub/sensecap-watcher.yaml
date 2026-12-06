@@ -35,4 +35,4 @@ packages:
       - packages/input.yaml
       - packages/led.yaml
       - packages/audio.yaml
-      - packages/audio_test.yaml
+      - packages/voice.yaml
