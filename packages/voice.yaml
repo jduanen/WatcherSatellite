@@ -1,5 +1,5 @@
 # Push-to-talk voice assistant; drives the status LED and the UI pages.
-# Requires audio.yaml (va_mic, va_speaker), input.yaml (wheel_button),
+# Requires audio.yaml (va_mic, va_media), input.yaml (wheel_button),
 # led.yaml (status_led, led_show), ui.yaml (pages and labels).
 #
 # Hold the wheel button to talk, release when done. Releasing mutes the mic
@@ -7,10 +7,8 @@
 # pipeline (no reply), while silence lets HA's speech detection end the request
 # normally.
 #
-# Cancel (button press or screen tap while busy): voice_assistant.stop does not
-# stop a reply that is already playing on a plain speaker (ESPHome only cancels
-# media-player replies), so cancel mutes the speaker and keeps stopping it
-# until the assistant is idle, then unmutes.
+# Cancel (button press or screen tap while busy): voice_assistant.stop; the
+# reply plays through the media player, which stops it immediately.
 #
 # Chat context: HA keeps the conversation (and the LLM's history) as long as a
 # new request starts within conversation_timeout of the previous one.
@@ -33,38 +31,25 @@ globals:
 script:
   - id: va_talk
     then:
-      # A cancelled reply may still be draining; never unmute into it
+      # Give a just-cancelled request a moment to reach idle
       - wait_until:
           condition:
             not: voice_assistant.is_running
-          timeout: 5s
+          timeout: 2s
       - if:
           condition:
             not: voice_assistant.is_running
           then:
             - script.stop: reply_hold
             - globals.set: {id: va_cancelled, value: "false"}
-            - speaker.mute_off: va_speaker
             - microphone.unmute: va_mic
             - voice_assistant.start:
   - id: va_cancel
     then:
       - globals.set: {id: va_cancelled, value: "true"}
       - voice_assistant.stop:
-      - speaker.mute_on: va_speaker
       - light.turn_off: status_led
       - lvgl.page.show: idle_page
-      # voice_assistant.stop doesn't end speaker playback, so stop the speaker
-      # (discarding its buffered audio) until the assistant goes idle. Audio
-      # still held or arriving restarts the speaker, hence the loop. The 1 s
-      # gap matters: a restart takes ~100-200 ms, and stopping faster than that
-      # means no audio is ever consumed and the assistant never finishes.
-      - while:
-          condition: voice_assistant.is_running
-          then:
-            - speaker.stop: va_speaker
-            - delay: 1s
-      - speaker.mute_off: va_speaker
   # Keep a finished reply on screen for reading, then return to idle
   - id: reply_hold
     mode: restart
@@ -77,7 +62,7 @@ voice_assistant:
   microphone:
     microphone: va_mic
     channels: 0
-  speaker: va_speaker
+  media_player: va_media
   noise_suppression_level: 2
   auto_gain: 31dBFS
   conversation_timeout: 5min

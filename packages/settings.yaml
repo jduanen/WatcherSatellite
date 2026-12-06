@@ -46,18 +46,14 @@ sensor:
           condition:
             lambda: return id(idle_page)->is_showing();
           then:
-            - number.set:
-                id: volume_number
-                value: !lambda return std::min(100.0f, id(volume_number).state + 5);
+            - media_player.volume_up: va_media
             - script.execute: show_volume
     on_anticlockwise:
       - if:
           condition:
             lambda: return id(idle_page)->is_showing();
           then:
-            - number.set:
-                id: volume_number
-                value: !lambda return std::max(0.0f, id(volume_number).state - 5);
+            - media_player.volume_down: va_media
             - script.execute: show_volume
 
 text_sensor:
@@ -99,16 +95,6 @@ text_sensor:
     on_value:
       - script.execute: sync_roller
 
-number:
-  - platform: lvgl
-    id: volume_number
-    name: Volume
-    icon: mdi:volume-high
-    widget: volume_slider
-    restore_value: true
-    on_value:
-      - script.execute: apply_volume
-
 script:
   # Show HA's current pipeline in the roller
   - id: sync_roller
@@ -134,33 +120,16 @@ script:
                 data:
                   entity_id: ${assistant_select}
                   option: !lambda return id(pipelines)[lv_roller_get_selected(id(llm_roller)->obj)];
-  # 0-100 % -> DAC register 0 (silent) or 96..223 = -48..+16 dB (0.5 dB
-  # steps); see audio.yaml. +32 dB (255) was heard to clip.
-  - id: apply_volume
-    then:
-      - speaker.volume_set:
-          id: va_speaker
-          volume: !lambda |-
-            float p = id(volume_number).state;
-            if (std::isnan(p)) p = 100;
-            return p <= 0 ? 0.0f : (96.0f + p * 1.27f) / 255.0f;
   # Briefly show the volume on the idle page
   - id: show_volume
     mode: restart
     then:
       - lvgl.label.update:
           id: volume_label
-          text: !lambda return str_sprintf("Volume %.0f%%", id(volume_number).state);
+          text: !lambda return str_sprintf("Volume %.0f%%", id(va_media).volume * 100);
       - lvgl.widget.show: volume_label
       - delay: 2s
       - lvgl.widget.hide: volume_label
-
-esphome:
-  on_boot:
-    # After audio.yaml's 0 dB default (priority -100)
-    priority: -200
-    then:
-      - script.execute: apply_volume
 
 lvgl:
   encoders:
@@ -171,6 +140,9 @@ lvgl:
     - id: settings_page
       on_load:
         - globals.set: {id: ptt_enabled, value: "false"}
+        - lvgl.slider.update:
+            id: volume_slider
+            value: !lambda return id(va_media).volume * 100;
         - lvgl.slider.update:
             id: brightness_slider
             value: !lambda return id(backlight).current_values.get_brightness() * 100;
@@ -229,7 +201,11 @@ lvgl:
                   width: 230
                   min_value: 0
                   max_value: 100
-                  value: 100
+                  value: 75
+                  on_value:
+                    - media_player.volume_set:
+                        id: va_media
+                        volume: !lambda return x / 100.0f;
               - label:
                   styles: sub_text
                   text: "Brightness"

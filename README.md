@@ -87,10 +87,10 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/display.yaml` | Round QSPI display, SPD2010 touch, LVGL |
 | `packages/input.yaml` | Rotary wheel (`wheel` sensor) and wheel button (`wheel_button`) |
 | `packages/led.yaml` | WS2812 status LED (`status_led`), "Status LED Indicator" enable switch, `led_show` script |
-| `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power; boots at 75% volume (0 dB on the DAC, the maximum without clipping) |
+| `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power, "Media Player" (`va_media`) that plays replies and owns the volume |
 | `packages/voice.yaml` | Push-to-talk `voice_assistant` (`va`), `va_talk`/`va_cancel` scripts, 5 min conversation timeout; drives LED and UI pages |
 | `packages/ui.yaml` | LVGL status pages (idle, listening, thinking, speaking, error) and clock |
-| `packages/settings.yaml` | Settings page (assistant, volume, brightness, status LED, new chat), wheel as LVGL encoder, "Volume" entity |
+| `packages/settings.yaml` | Settings page (assistant, volume, brightness, status LED, new chat), wheel as LVGL encoder |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup
@@ -281,10 +281,9 @@ Current: **Phase 5, settings UI**.
   it shows "Ready"
 * press the button while a request or reply is in progress to cancel it;
   on screen, tap while listening/thinking, or long-press while speaking
-  - ESPHome's voice_assistant.stop doesn't stop a reply already playing on
-    a plain speaker, so cancel mutes the speaker and stops it repeatedly
-    until the assistant is idle (a second or two after HA finishes sending
-    the reply), then unmutes
+  - replies play through the media player, so cancel stops them at once
+    (with a plain speaker HA streams the reply at real-time pace and only a
+    new request can stop it, so a reply couldn't be cancelled)
 * the screen shows what was heard while thinking and the reply text while
   speaking (turn the wheel to scroll a long reply)
   - after the reply finishes, its text stays on screen for 60 s; long-press
@@ -311,9 +310,10 @@ Current: **Phase 5, settings UI**.
 * items
   - **Assistant**: the HA pipeline (LLM) to talk to; "Default" is HA's
     preferred pipeline. Applied 1.5 s after the selection stops changing.
-  - **Volume**: 0-100 % (also the **Volume** entity in HA); 0 % is silent,
-    1-100 % spans -48..+16 dB on the DAC (0 dB is at 75 %; above that is
-    digital gain, which can clip loud speech)
+  - **Volume**: 0-100 %, the same as the **Media Player** entity's volume in
+    HA (kept across reboots); 0 % is silent, 1-100 % spans -48..+16 dB on the
+    DAC (0 dB is at 75 %; above that is digital gain, which can clip loud
+    speech)
   - **Brightness**: backlight, 10-100 % (kept across reboots)
   - **Status LED**: same as the Status LED Indicator switch
   - **New chat**: forget the current conversation now
