@@ -1,5 +1,5 @@
 # Settings page: assistant (LLM pipeline), volume, brightness, status LED,
-# new chat. Requires ui.yaml, voice.yaml, audio.yaml, led.yaml, input.yaml.
+# new chat, power off. Requires ui.yaml, voice.yaml, audio.yaml, led.yaml, input.yaml.
 #
 # Open: long-press the idle page. Navigate: turn the wheel to move focus,
 # press to select/edit (on a slider or roller, turn to change, press again to
@@ -120,6 +120,13 @@ script:
                 data:
                   entity_id: ${assistant_select}
                   option: !lambda return id(pipelines)[lv_roller_get_selected(id(llm_roller)->obj)];
+  # Arms the settings "Power off" button for 3 s
+  - id: power_off_confirm
+    mode: restart
+    then:
+      - lvgl.label.update: {id: power_btn_label, text: "Press again"}
+      - delay: 3s
+      - lvgl.label.update: {id: power_btn_label, text: "Power off"}
   # Briefly show the volume on the idle page
   - id: show_volume
     mode: restart
@@ -154,6 +161,8 @@ lvgl:
         - lambda: lv_obj_scroll_to_y(id(settings_list), 0, LV_ANIM_OFF);
         - lvgl.widget.focus: llm_roller
       on_unload:
+        - script.stop: power_off_confirm
+        - lvgl.label.update: {id: power_btn_label, text: "Power off"}
         - lambda: lv_group_set_editing(id(settings_group), false);
         - globals.set: {id: ptt_enabled, value: "true"}
       widgets:
@@ -251,6 +260,25 @@ lvgl:
                   id: settings_msg
                   styles: sub_text
                   text: ""
+              # Press once to arm, again within 3 s to power off (power.yaml)
+              - button:
+                  group: settings_group
+                  scroll_on_focus: true
+                  width: 180
+                  on_click:
+                    - if:
+                        condition:
+                          script.is_running: power_off_confirm
+                        then:
+                          - script.stop: power_off_confirm
+                          - script.execute: power_off
+                        else:
+                          - script.execute: power_off_confirm
+                  widgets:
+                    - label:
+                        id: power_btn_label
+                        align: CENTER
+                        text: "Power off"
               - button:
                   group: settings_group
                   scroll_on_focus: true

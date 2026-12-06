@@ -9,3 +9,4 @@ packages:
   voice: !include voice.yaml
   ui: !include ui.yaml
   settings: !include settings.yaml
+  power: !include power.yaml

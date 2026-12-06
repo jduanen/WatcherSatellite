@@ -1,0 +1,109 @@
+# Battery level, charging status, and power off.
+# Requires board.yaml (io_expander, system_power_hold), ui.yaml, led.yaml.
+# Values from Seeed's BSP (SenseCAP-Watcher-Firmware sensecap-watcher.c).
+#
+# Power off: drops the system power hold (expander pin 10). This only turns
+# the device off on battery; on USB power the rail stays up, so after a few
+# seconds the hold is restored and the screen says so.
+# Power on: hold the wheel button ~3 s (handled in hardware).
+
+switch:
+  # Enables the battery voltage divider feeding GPIO3
+  - platform: gpio
+    id: battery_adc_enable
+    pin: {tca9555: io_expander, number: 15, mode: OUTPUT}
+    restore_mode: ALWAYS_ON
+    internal: true
+
+sensor:
+  - platform: adc
+    id: battery_voltage
+    name: Battery Voltage
+    pin: GPIO3
+    attenuation: 2.5db         # 0-1.1 V at the pin
+    update_interval: 10s
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters:
+      - multiply: 4.1          # 62k/20k divider
+      - sliding_window_moving_average:
+          window_size: 6
+          send_every: 3
+    on_value:
+      - sensor.template.publish:
+          id: battery_level
+          # Seeed's voltage (mV) -> percent curve
+          state: !lambda |-
+            float mv = x * 1000.0f;
+            float p = (-mv * mv + 9016.0f * mv - 19189000.0f) / 10000.0f;
+            return std::max(0.0f, std::min(100.0f, p));
+      - script.execute: update_battery_label
+  - platform: template
+    id: battery_level
+    name: Battery Level
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: never
+
+binary_sensor:
+  - platform: gpio
+    id: charging
+    name: Charging
+    device_class: battery_charging
+    pin: {tca9555: io_expander, number: 0, mode: INPUT}
+    on_state:
+      - script.execute: update_battery_label
+
+button:
+  - platform: template
+    name: Power Off
+    icon: mdi:power
+    on_press:
+      - script.execute: power_off
+
+script:
+  # Battery status at the bottom of the screen, e.g. "<charge icon> 85%"
+  - id: update_battery_label
+    then:
+      - lvgl.label.update:
+          id: battery_label
+          text: !lambda |-
+            if (std::isnan(id(battery_level).state)) return std::string("");
+            return std::string(id(charging).state ? LV_SYMBOL_CHARGE " " : "") +
+                   str_sprintf("%.0f%%", id(battery_level).state);
+  - id: power_off
+    mode: single
+    then:
+      - lvgl.page.show: power_page
+      - lvgl.label.update: {id: power_label, text: "Powering off..."}
+      - light.turn_off: status_led
+      - delay: 1s
+      - switch.turn_off: system_power_hold
+      # Still running: USB power is keeping the rail up
+      - delay: 3s
+      - switch.turn_on: system_power_hold
+      - lvgl.label.update: {id: power_label, text: "On USB power:\nunplug to power off"}
+      - delay: 3s
+      - lvgl.page.show: idle_page
+
+lvgl:
+  top_layer:
+    widgets:
+      - label:
+          id: battery_label
+          align: BOTTOM_MID
+          y: -28
+          styles: sub_text
+          text: ""
+  pages:
+    - id: power_page
+      widgets:
+        - label:
+            id: power_label
+            align: CENTER
+            width: 280
+            long_mode: WRAP
+            styles: big_text
+            text: ""

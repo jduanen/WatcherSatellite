@@ -90,7 +90,8 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power, "Media Player" (`va_media`) that plays replies and owns the volume |
 | `packages/voice.yaml` | Push-to-talk `voice_assistant` (`va`), `va_talk`/`va_cancel` scripts, 5 min conversation timeout; drives LED and UI pages |
 | `packages/ui.yaml` | LVGL status pages (idle, listening, thinking, speaking, error) and clock |
-| `packages/settings.yaml` | Settings page (assistant, volume, brightness, status LED, new chat), wheel as LVGL encoder |
+| `packages/settings.yaml` | Settings page (assistant, volume, brightness, status LED, new chat, power off), wheel as LVGL encoder |
+| `packages/power.yaml` | Battery voltage/level, charging status, power off (HA button and settings item), battery label |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup
@@ -319,6 +320,7 @@ Current: **Phase 5, settings UI**.
   - **Brightness**: backlight, 10-100 % (kept across reboots)
   - **Status LED**: same as the Status LED Indicator switch
   - **New chat**: forget the current conversation now
+  - **Power off**: press, then press again within 3 s
 * on the idle page, turning the wheel changes the volume
 * HA requirements for **Assistant**
   - ESPHome integration → device → Configure: enable **Allow the device to
@@ -326,6 +328,16 @@ Current: **Phase 5, settings UI**.
   - the device's assistant select must be `select.sensecap_watcher_assistant`;
     if HA named it differently, set `assistant_select` under `substitutions:`
     in the stub
+
+### Battery and power
+* battery level (and a charge symbol while charging) shows at the bottom of
+  the screen; HA gets **Battery Level**, **Battery Voltage** and **Charging**
+  - level uses Seeed's voltage curve; voltage is read every 10 s and
+    averaged, so it lags changes by about 30 s
+* power off: **Power Off** button in HA, or Settings → Power off
+  - only works on battery: on USB power the device stays on and the screen
+    says to unplug it
+* power on: hold the wheel button about 3 s
 
 ## Links
 * open-source HW documentation and firmware binaries
