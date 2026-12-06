@@ -60,6 +60,7 @@ lvgl:
         - obj:
             align: CENTER
             styles: ring_base
+            clickable: false   # let taps reach the page
             border_color: 0x2A2A2A
         - label:
             align: CENTER
@@ -81,6 +82,7 @@ lvgl:
         - obj:
             align: CENTER
             styles: ring_base
+            clickable: false   # let taps reach the page
             border_color: 0x2196F3
         - label:
             align: CENTER
@@ -94,6 +96,7 @@ lvgl:
         - obj:
             align: CENTER
             styles: ring_base
+            clickable: false   # let taps reach the page
             border_color: 0xFF9800
         - label:
             align: CENTER
@@ -116,6 +119,7 @@ lvgl:
         - obj:
             align: CENTER
             styles: ring_base
+            clickable: false   # let taps reach the page
             border_color: 0x4CAF50
         # Long replies scroll by dragging inside this box; a tap still cancels
         - obj:
@@ -145,6 +149,7 @@ lvgl:
         - obj:
             align: CENTER
             styles: ring_base
+            clickable: false   # let taps reach the page
             border_color: 0xF44336
         - label:
             id: error_label
