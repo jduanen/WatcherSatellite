@@ -1,0 +1,30 @@
+# Local development config: same as stub/sensecap-watcher.yaml but uses the
+# packages from this checkout. Validate/flash with: esphome config|run dev.yaml
+substitutions:
+  name: sensecap-watcher
+  friendly_name: SenseCAP Watcher
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+
+captive_portal:
+
+packages:
+  board: !include packages/board.yaml
+  display: !include packages/display.yaml
+  input: !include packages/input.yaml
+  led: !include packages/led.yaml
