@@ -55,13 +55,15 @@ script:
       - light.turn_off: status_led
       - lvgl.page.show: idle_page
       # voice_assistant.stop doesn't end speaker playback, so stop the speaker
-      # (discarding buffered audio) until the assistant goes idle; audio still
-      # arriving from HA restarts it, hence the loop
+      # (discarding its buffered audio) until the assistant goes idle. Audio
+      # still held or arriving restarts the speaker, hence the loop. The 1 s
+      # gap matters: a restart takes ~100-200 ms, and stopping faster than that
+      # means no audio is ever consumed and the assistant never finishes.
       - while:
           condition: voice_assistant.is_running
           then:
             - speaker.stop: va_speaker
-            - delay: 200ms
+            - delay: 1s
       - speaker.mute_off: va_speaker
   # Keep a finished reply on screen for reading, then return to idle
   - id: reply_hold

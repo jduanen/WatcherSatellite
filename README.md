@@ -283,7 +283,8 @@ Current: **Phase 5, settings UI**.
   on screen, tap while listening/thinking, or long-press while speaking
   - ESPHome's voice_assistant.stop doesn't stop a reply already playing on
     a plain speaker, so cancel mutes the speaker and stops it repeatedly
-    until the assistant is idle (normally well under a second), then unmutes
+    until the assistant is idle (a second or two after HA finishes sending
+    the reply), then unmutes
 * the screen shows what was heard while thinking and the reply text while
   speaking (turn the wheel to scroll a long reply)
   - after the reply finishes, its text stays on screen for 60 s; long-press
