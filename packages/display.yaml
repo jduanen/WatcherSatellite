@@ -25,10 +25,4 @@ lvgl:
   touchscreens: [watcher_touch]
   buffer_size: 25%
   bg_color: 0x000000
-  pages:
-    - id: hello_page
-      widgets:
-        - label:
-            align: CENTER
-            text_color: 0xFFFFFF
-            text: "Hello"
+  # pages and styles: ui.yaml

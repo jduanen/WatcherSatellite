@@ -7,3 +7,4 @@ packages:
   led: !include led.yaml
   audio: !include audio.yaml
   voice: !include voice.yaml
+  ui: !include ui.yaml

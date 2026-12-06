@@ -1,0 +1,155 @@
+# Status UI on the round display: one page per voice-assistant stage, plus a
+# clock. Requires display.yaml (LVGL base) and voice.yaml (va_talk, va_cancel).
+# Page changes are driven from voice.yaml's voice_assistant callbacks.
+#
+# Tap the idle page to talk (HA's speech detection ends the request);
+# tap any other page to cancel.
+
+time:
+  - platform: homeassistant
+    id: ha_time
+    on_time_sync:
+      - script.execute: update_clock
+
+script:
+  - id: update_clock
+    then:
+      - lvgl.label.update:
+          id: clock_label
+          text:
+            time_format: "%H:%M"
+            time: ha_time
+
+interval:
+  - interval: 30s
+    then:
+      - script.execute: update_clock
+
+lvgl:
+  default_font: montserrat_20
+  style_definitions:
+    - id: ring_base
+      width: 380
+      height: 380
+      radius: 190
+      bg_opa: TRANSP
+      border_width: 10
+    - id: big_text
+      text_font: montserrat_28
+      text_color: 0xFFFFFF
+      text_align: CENTER
+    - id: sub_text
+      text_font: montserrat_16
+      text_color: 0xAAAAAA
+      text_align: CENTER
+
+  top_layer:
+    widgets:
+      - label:
+          id: clock_label
+          align: TOP_MID
+          y: 28
+          styles: sub_text
+          text: "--:--"
+
+  pages:
+    - id: idle_page
+      on_short_click:
+        - script.execute: va_talk
+      widgets:
+        - obj:
+            align: CENTER
+            styles: ring_base
+            border_color: 0x2A2A2A
+        - label:
+            align: CENTER
+            y: -20
+            styles: big_text
+            text: "Ready"
+        - label:
+            align: CENTER
+            y: 30
+            width: 260
+            long_mode: WRAP
+            styles: sub_text
+            text: "Hold button or tap to talk"
+
+    - id: listening_page
+      on_short_click:
+        - script.execute: va_cancel
+      widgets:
+        - obj:
+            align: CENTER
+            styles: ring_base
+            border_color: 0x2196F3
+        - label:
+            align: CENTER
+            styles: big_text
+            text: "Listening..."
+
+    - id: thinking_page
+      on_short_click:
+        - script.execute: va_cancel
+      widgets:
+        - obj:
+            align: CENTER
+            styles: ring_base
+            border_color: 0xFF9800
+        - label:
+            align: CENTER
+            y: -40
+            styles: big_text
+            text: "Thinking..."
+        - label:
+            id: heard_label
+            align: CENTER
+            y: 30
+            width: 280
+            long_mode: WRAP
+            styles: sub_text
+            text: ""
+
+    - id: speaking_page
+      on_short_click:
+        - script.execute: va_cancel
+      widgets:
+        - obj:
+            align: CENTER
+            styles: ring_base
+            border_color: 0x4CAF50
+        # Long replies scroll by dragging inside this box; a tap still cancels
+        - obj:
+            align: CENTER
+            width: 290
+            height: 270
+            bg_opa: TRANSP
+            border_width: 0
+            event_bubble: true
+            scrollbar_mode: AUTO
+            widgets:
+              - label:
+                  id: reply_label
+                  align: TOP_MID
+                  width: 270
+                  long_mode: WRAP
+                  text_font: montserrat_20
+                  text_color: 0xFFFFFF
+                  text_align: CENTER
+                  event_bubble: true
+                  text: ""
+
+    - id: error_page
+      on_short_click:
+        - lvgl.page.show: idle_page
+      widgets:
+        - obj:
+            align: CENTER
+            styles: ring_base
+            border_color: 0xF44336
+        - label:
+            id: error_label
+            align: CENTER
+            width: 280
+            long_mode: WRAP
+            styles: big_text
+            text: "Error"

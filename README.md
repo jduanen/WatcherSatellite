@@ -88,7 +88,8 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/input.yaml` | Rotary wheel (`wheel` sensor) and wheel button (`wheel_button`) |
 | `packages/led.yaml` | WS2812 status LED (`status_led`) |
 | `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power; boots at 75% volume (0 dB on the DAC, the maximum without clipping) |
-| `packages/voice.yaml` | Push-to-talk `voice_assistant` (`va`) on the wheel button, 5 min conversation timeout, status LED states |
+| `packages/voice.yaml` | Push-to-talk `voice_assistant` (`va`), `va_talk`/`va_cancel` scripts, 5 min conversation timeout; drives LED and UI pages |
+| `packages/ui.yaml` | LVGL status pages (idle, listening, thinking, speaking, error) and clock |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup
@@ -262,9 +263,10 @@ cp secrets.yaml.example secrets.yaml   # then fill in real values
 ## Status
 
 Built in phases (board → audio → push-to-talk LLM chat → status display →
-settings UI). Phases 1 (board bring-up) and 2 (audio) are verified on the
-device: the speaker plays a test tone, and an Assist run turns speech into
-text and plays the spoken reply. Current: **Phase 3, push-to-talk LLM chat**.
+settings UI). Phases 1 (board bring-up), 2 (audio) and 3 (push-to-talk LLM
+chat) work on the device: hold-to-talk gets a clean spoken reply from the
+Ollama pipeline, the status LED follows each stage, and chat context carries
+over between questions. Current: **Phase 4, status display**.
 
 ### Using push-to-talk
 * hold the wheel button, speak, release
@@ -272,10 +274,17 @@ text and plays the spoken reply. Current: **Phase 3, push-to-talk LLM chat**.
     (about a second) and the reply is spoken
   - `voice_assistant.stop` is not used on release because HA treats a stop
     request as an abort and gives no reply
-* press while a request or reply is in progress to cancel it
+* or tap the idle screen to talk; HA's speech detection ends the request
+* press the button, or tap the screen, while a request or reply is in
+  progress to cancel it
+  - ESPHome can't stop a reply that is already playing on a plain speaker,
+    so cancel mutes the speaker; the rest of the reply plays silently (the
+    device stays busy until it ends) and the next request unmutes it
+* the screen shows what was heard while thinking and the reply text while
+  speaking (drag to scroll a long reply)
 * follow-up questions within 5 minutes of the last one continue the same chat
 * status LED: off = idle, blue = listening, pulsing amber = thinking,
-  green = speaking, red (2 s) = error
+  green = speaking, red (3 s) = error
 * HA-side settings on the device page
   - **Assistant**: the pipeline that uses the Ollama conversation agent
   - **Finished speaking detection**: `Relaxed`, so a pause while still holding

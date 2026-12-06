@@ -1,10 +1,16 @@
-# Push-to-talk voice assistant with satellite-style status LED.
-# Requires audio.yaml (va_mic, va_speaker), input.yaml (wheel_button), led.yaml (status_led).
+# Push-to-talk voice assistant; drives the status LED and the UI pages.
+# Requires audio.yaml (va_mic, va_speaker), input.yaml (wheel_button),
+# led.yaml (status_led), ui.yaml (pages and labels).
 #
 # Hold the wheel button to talk, release when done. Releasing mutes the mic
 # rather than calling voice_assistant.stop: a stop request makes HA abort the
 # pipeline (no reply), while silence lets HA's speech detection end the request
-# normally. Pressing while a request or reply is in progress cancels it.
+# normally.
+#
+# Cancel (button press or screen tap while busy): voice_assistant.stop does not
+# stop a reply that is already playing on a plain speaker (ESPHome only cancels
+# media-player replies), so cancel also mutes the speaker. The rest of the reply
+# then plays silently; the next request unmutes it.
 #
 # Chat context: HA keeps the conversation (and the LLM's history) as long as a
 # new request starts within conversation_timeout of the previous one.
@@ -13,6 +19,24 @@ globals:
   - id: va_error
     type: bool
     initial_value: "false"
+  - id: va_cancelled
+    type: bool
+    initial_value: "false"
+
+script:
+  - id: va_talk
+    then:
+      - globals.set: {id: va_cancelled, value: "false"}
+      - speaker.mute_off: va_speaker
+      - microphone.unmute: va_mic
+      - voice_assistant.start:
+  - id: va_cancel
+    then:
+      - globals.set: {id: va_cancelled, value: "true"}
+      - voice_assistant.stop:
+      - speaker.mute_on: va_speaker
+      - light.turn_off: status_led
+      - lvgl.page.show: idle_page
 
 voice_assistant:
   id: va
@@ -25,26 +49,50 @@ voice_assistant:
   conversation_timeout: 5min
   on_listening:
     - globals.set: {id: va_error, value: "false"}
+    - lvgl.label.update: {id: heard_label, text: ""}
+    - lvgl.label.update: {id: reply_label, text: ""}
+    - lvgl.page.show: listening_page
     - light.turn_on: {id: status_led, red: 0%, green: 0%, blue: 100%, brightness: 60%, effect: none}
   on_stt_vad_end:
-    - light.turn_on: {id: status_led, red: 100%, green: 60%, blue: 0%, brightness: 60%, effect: Pulse}
+    - if:
+        condition:
+          lambda: return !id(va_cancelled);
+        then:
+          - lvgl.page.show: thinking_page
+          - light.turn_on: {id: status_led, red: 100%, green: 60%, blue: 0%, brightness: 60%, effect: Pulse}
   on_stt_end:
     - logger.log:
         format: "VA heard: %s"
         args: [x.c_str()]
+    - lvgl.label.update:
+        id: heard_label
+        text: !lambda return x.c_str();
   on_tts_start:
     - logger.log:
         format: "VA reply: %s"
         args: [x.c_str()]
-    - light.turn_on: {id: status_led, red: 0%, green: 100%, blue: 0%, brightness: 60%, effect: none}
+    - lvgl.label.update:
+        id: reply_label
+        text: !lambda return x.c_str();
+    - if:
+        condition:
+          lambda: return !id(va_cancelled);
+        then:
+          - lvgl.page.show: speaking_page
+          - light.turn_on: {id: status_led, red: 0%, green: 100%, blue: 0%, brightness: 60%, effect: none}
   on_error:
     - globals.set: {id: va_error, value: "true"}
     - logger.log:
         format: "VA error %s: %s"
         args: [code.c_str(), message.c_str()]
+    - lvgl.label.update:
+        id: error_label
+        text: !lambda return message.c_str();
+    - lvgl.page.show: error_page
     - light.turn_on: {id: status_led, red: 100%, green: 0%, blue: 0%, brightness: 60%, effect: none}
-    - delay: 2s
+    - delay: 3s
     - light.turn_off: status_led
+    - lvgl.page.show: idle_page
   on_end:
     # on_end fires when the pipeline ends, before the reply finishes playing
     - wait_until:
@@ -54,6 +102,7 @@ voice_assistant:
           lambda: return !id(va_error);
         then:
           - light.turn_off: status_led
+          - lvgl.page.show: idle_page
 
 binary_sensor:
   - id: !extend wheel_button
@@ -61,9 +110,8 @@ binary_sensor:
       - if:
           condition: voice_assistant.is_running
           then:
-            - voice_assistant.stop:
+            - script.execute: va_cancel
           else:
-            - microphone.unmute: va_mic
-            - voice_assistant.start:
+            - script.execute: va_talk
     on_release:
       - microphone.mute: va_mic
