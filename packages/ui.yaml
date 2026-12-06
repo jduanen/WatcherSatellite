@@ -3,7 +3,7 @@
 # Page changes are driven from voice.yaml's voice_assistant callbacks.
 #
 # Tap the idle page to talk (HA's speech detection ends the request);
-# tap any other page to cancel.
+# tap the listening/thinking pages to cancel; long-press the speaking page.
 
 time:
   - platform: homeassistant
@@ -131,8 +131,10 @@ lvgl:
             text: ""
 
     - id: speaking_page
-      # Tap while the reply plays cancels it; tap after it ends closes the page
-      on_short_click:
+      # Long press while the reply plays cancels it; long press after it ends
+      # closes the page. Short taps are ignored here because the touch driver
+      # can turn a drag (scrolling the reply) into a series of taps.
+      on_long_press:
         - if:
             condition: voice_assistant.is_running
             then:

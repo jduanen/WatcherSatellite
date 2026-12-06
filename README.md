@@ -278,15 +278,17 @@ over between questions. Current: **Phase 4, status display**.
 * the idle page shows "Not connected" until HA is ready to take voice
   requests (e.g. for ~30 s after boot or an update); talking does nothing until
   it shows "Ready"
-* press the button, or tap the screen, while a request or reply is in
-  progress to cancel it
+* press the button while a request or reply is in progress to cancel it;
+  on screen, tap while listening/thinking, or long-press while speaking
   - ESPHome can't stop a reply that is already playing on a plain speaker,
     so cancel mutes the speaker; the rest of the reply plays silently (the
     device stays busy until it ends) and the next request unmutes it
 * the screen shows what was heard while thinking and the reply text while
   speaking (turn the wheel to scroll a long reply)
-  - after the reply finishes, its text stays on screen for 60 s; tap to close
-    it sooner, or press the button to ask the next question
+  - after the reply finishes, its text stays on screen for 60 s; long-press
+    to close it sooner, or press the button to ask the next question
+  - short taps are ignored on the reply page: the SPD2010 touch driver can
+    split a drag into several taps
 * follow-up questions within 5 minutes of the last one continue the same chat
 * status LED: off = idle, blue = listening, pulsing amber = thinking,
   green = speaking, red (3 s) = error
