@@ -167,6 +167,10 @@ lvgl:
             height: 270
             bg_opa: TRANSP
             border_width: 0
+            # No padding, vertical only: theme padding made the 270 px label
+            # wider than the box, which showed a horizontal scrollbar
+            pad_all: 0
+            scroll_dir: VER
             event_bubble: true
             scrollbar_mode: AUTO
             widgets:
