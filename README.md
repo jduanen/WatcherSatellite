@@ -311,7 +311,8 @@ Current: **Phase 5, settings UI**.
   - **Assistant**: the HA pipeline (LLM) to talk to; "Default" is HA's
     preferred pipeline. Applied 1.5 s after the selection stops changing.
   - **Volume**: 0-100 % (also the **Volume** entity in HA); 0 % is silent,
-    1-100 % spans -48..0 dB on the DAC
+    1-100 % spans -48..+16 dB on the DAC (0 dB is at 75 %; above that is
+    digital gain, which can clip loud speech)
   - **Brightness**: backlight, 10-100 % (kept across reboots)
   - **Status LED**: same as the Status LED Indicator switch
   - **New chat**: forget the current conversation now

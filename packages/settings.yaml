@@ -134,7 +134,8 @@ script:
                 data:
                   entity_id: ${assistant_select}
                   option: !lambda return id(pipelines)[lv_roller_get_selected(id(llm_roller)->obj)];
-  # 0-100 % -> DAC 0 (silent) or -48 dB..0 dB (0.5 dB steps); see audio.yaml
+  # 0-100 % -> DAC register 0 (silent) or 96..223 = -48..+16 dB (0.5 dB
+  # steps); see audio.yaml. +32 dB (255) was heard to clip.
   - id: apply_volume
     then:
       - speaker.volume_set:
@@ -142,7 +143,7 @@ script:
           volume: !lambda |-
             float p = id(volume_number).state;
             if (std::isnan(p)) p = 100;
-            return p <= 0 ? 0.0f : (96.0f + p * 0.95f) / 255.0f;
+            return p <= 0 ? 0.0f : (96.0f + p * 1.27f) / 255.0f;
   # Briefly show the volume on the idle page
   - id: show_volume
     mode: restart
