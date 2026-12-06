@@ -91,15 +91,18 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 ## Setup
 
 ### In Home Assistant (ESPHome Device Builder)
-1. Make sure the Device Builder's `secrets.yaml` defines `api_key`,
-   `ota_password`, `wifi_ssid`, `wifi_password`.
-2. Create a new device and replace its YAML with `stub/sensecap-watcher.yaml`.
-   The repo must be reachable by HA (public, or add credentials to the
-   package `url`).
-3. First install: connect the **bottom** USB-C port and use "Plug into this
-   computer". After that, updates go over the air.
-4. To pick up new commits sooner than the 1-day `refresh`, clean build files
-   in the Device Builder before installing.
+
+1. make sure the Device Builder's `secrets.yaml` defines `api_encryption_key`,
+   `ota_password`, `wifi_ssid`, `wifi_password`
+2. create a new device and replace its YAML with `stub/sensecap-watcher.yaml`
+  * the repo must be reachable by HA (public, or add credentials to the
+   package `url`)
+3. first install: connect the **bottom** USB-C port and use "Plug into this
+   computer"
+  * after that, updates go over the air
+
+* N.B. to pick up new commits sooner than the 1-day `refresh`, clean build files
+   in the Device Builder before installing
 
 ### Local (optional)
 ```bash
