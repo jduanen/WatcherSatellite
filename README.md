@@ -1,2 +1,262 @@
 # WatcherSatellite
 SenseCAP Watcher hardware used as a Home Assistant Voice Satellite
+
+ESPHome firmware that turns a SeeedStudio SenseCAP Watcher into a push-to-talk
+Home Assistant voice satellite (chatting with an LLM via HA's Ollama
+integration), with a wheel/touch UI.
+
+## Objectives, Features, and Development Approach
+
+* Objectives
+  - use a SenseCAP Watcher device as a Home Assistant Voice Satellite
+
+* Features
+  - don't use a wake word, just push-to-talk
+  - initially, just send queries to LLM via HA's Ollama integration, and get back responses
+    * make it do a full chat -- i.e., retain context between queries until no query is given for more than some amount of time
+
+* Approach
+  - use ESPHome and follow implementation approach of other HA Voice Satellites
+    * use HA's ESPHome Builder to manage the device's firmware
+  - start with generic ESP32-S3 and add voice components
+    * i2s_audio, microphone, speaker, voice_assistant, and (optionally) micro_wake_word
+  - initially, don't use the Himax chip and the camera
+    * see if we can use the Watcher binaries to add support for the camera
+  - make the WS2812 LED act as the led ring on other satellite types
+  - use the scroll wheel and touch display to navigate the UI
+  - make a UI that supports more than one top-level functions
+    * menu-based screens that allow navigation into nested pages, make selections, and return back up to the previous level
+  - the initial Top-Level Function is LLM chat (initially, the only function implemented)
+    * settings page for changing parameters
+      - select model to interact with
+      - set speaker volume output volume
+  - additional Top-Level Functions are TBD (with Aircraft Tracker as the first one)
+
+## Seeedstudio SenseCAP Watcher Hardware Overview
+
+* ESP32-S3, 32MB Flash, 8MB PSRAM
+* Camera OV5647, 120deg FOV, fixed focus at 3m, connected to Himax NPU
+* Mic connected to ES7243E ADC
+  - I2C Address 0x14 (not default 0x10)
+  - on the Right I2S channel
+* Speaker connected to ES83211 DAC with 1W amplifier
+  - on the Left I2S channel
+  - must turn on expander pin 12 to power amp
+* 1.45" 412x412 round touch display
+* rotary wheel with push button
+* WS2812 RGB status LED
+* 400mAh Li-ion battery
+* Grove I2C connector
+* WiFi bgn, 2.4GHz
+* BTLE 5
+* reset button
+* USB-C
+  - back: power input only
+  - bottom: power, i/o, and programming
+* uSD slot
+* Himax HX6538 NPU with 16MB Flash
+  - connected to camera
+* comes with mounting HW that attaches to the case
+
+### Hardware pin map
+
+From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher`.
+
+| Function | Pin |
+|---|---|
+| Main I2C (expander, codecs, RTC) | SDA GPIO47, SCL GPIO48 |
+| Touch I2C | SDA GPIO39, SCL GPIO38 |
+| IO expander | PCA9535 (TCA9555-compatible) @ 0x21, INT GPIO2 |
+| LCD QSPI | CLK GPIO7, D0-D3 GPIO9/1/14/13, CS GPIO45, backlight GPIO8 |
+| Wheel | A GPIO41, B GPIO42, button = expander pin 3 |
+| RGB LED | GPIO40 |
+| I2S | MCLK 10, BCLK 11, LRCLK 12, DIN (mic) 15, DOUT (spk) 16 |
+| Codecs | ES8311 @ 0x18 (7-bit), ES7243E @ 0x14 |
+| Expander outputs | 8 SD power, 9 LCD power, 10 system power, 11 Himax power, 12 speaker amp, 14 Grove power, 15 battery ADC enable |
+| Expander inputs | 0 charging, 1 standby, 2 VBUS present, 3 wheel button, 4 SD detect, 5 touch INT |
+| Battery ADC | GPIO3 (divider 62k/20k), enabled by expander pin 15 |
+
+## Directory Layout
+
+| Path | Purpose |
+|---|---|
+| `stub/sensecap-watcher.yaml` | Config to paste into HA's ESPHome Device Builder; pulls `packages/` from this git repo |
+| `dev.yaml` | Same as the stub but includes `packages/` from the local checkout (local validate/flash) |
+| `packages/board.yaml` | ESP32-S3, PSRAM, I2C/SPI buses, IO expander, power rails, backlight |
+| `packages/display.yaml` | Round QSPI display, SPD2010 touch, LVGL |
+| `packages/input.yaml` | Rotary wheel (`wheel` sensor) and wheel button (`wheel_button`) |
+| `packages/led.yaml` | WS2812 status LED (`status_led`) |
+| `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
+
+## Setup
+
+### In Home Assistant (ESPHome Device Builder)
+1. Make sure the Device Builder's `secrets.yaml` defines `api_key`,
+   `ota_password`, `wifi_ssid`, `wifi_password`.
+2. Create a new device and replace its YAML with `stub/sensecap-watcher.yaml`.
+   The repo must be reachable by HA (public, or add credentials to the
+   package `url`).
+3. First install: connect the **bottom** USB-C port and use "Plug into this
+   computer". After that, updates go over the air.
+4. To pick up new commits sooner than the 1-day `refresh`, clean build files
+   in the Device Builder before installing.
+
+### Local (optional)
+```bash
+python3 -m venv venv
+./venv/bin/pip install esphome
+cp secrets.yaml.example secrets.yaml   # then fill in real values
+./venv/bin/esphome config dev.yaml     # validate
+./venv/bin/esphome run dev.yaml        # compile + flash (USB or OTA)
+```
+
+## Development Process
+
+### Phase 0: Basic Hardware Verification
+
+* Check every pin and expander number against the OSHW repo schematic (github.com/Seeed-Studio/OSHW-SenseCAP-Watcher) and the Seeed wiki:
+  - wheel A/B,
+  - wheel button
+  - LED GPIO
+  - I2S pins
+  - codec addresses
+  - amp-enable pin 12
+  - power-hold pin 10
+  - LCD power pin 9
+  - battery ADC
+* Also look for an existing community/ESPHome Watcher config (the SEEED-SENSECAP-WATCHER mipi_spi model means that upstream support exists) and reuse it where it matches
+* Create the repo layout and the initial stub
+* Verify that the stub passes validation in the HA ESPHome Device Builder
+
+### Phase 1: Board Bring-Up (without Audio)
+
+* create config yaml files
+  - board.yaml, display.yaml (one "Hello" label), input.yaml, led.yaml.
+* first time, flash over the bottom USB-C
+  - Device Builder → "Plug into this computer"/web serial
+  - use ESPHome's OTA to do updates after this
+* verify the following
+  - the device stays powered off USB (power-hold)
+  - the device connects with HA
+  - the display and backlight work properly
+  - touch events show in the logs
+  - wheel turns and button presses show in the logs and as HA entities
+  - the LED can be set from HA
+
+### Phase 2: Bring-Up Audio Features
+
+* implement and check configs
+  - audio.yaml
+    * ES7243E (@0x14): mic on the right channel
+    * ES8311 (?): speaker on the left/mono channel
+    * amp power on expander pin 12
+    * mic and speaker share one I2S bus at 16 kHz/16-bit
+* verify function of
+  - speaker: send a TTS announcement/test tone to the device from HA
+    * if needed, add a temporary media_player or use a voice_assistant TT reply)
+  - mic: check that a voice_assistant run with an STT-only pipeline returns sensible text
+  - check that full-duplex on the shared bus works
+    * if it doesn't, fallback to splitting into separate I2S ports if the pins allow
+
+### Phase 3: Push-to-Talk LLM Chat
+
+* on the HA side
+  - install the Ollama integration
+  - create a conversation agent and an Assist pipeline (STT, e.g. Whisper/cloud; TTS, e.g. Piper)
+  - assign the conversation agent to the device
+* on the device
+  - check voice.yaml
+    * voice_assistant function: mic, speaker, noise suppression, auto gain, volume multiplier, conversation_timeout
+    * no micro_wake_word
+    * wheel button hold-to-talk
+    * LED state mapping like a satellite LED ring
+      - idle: off, listening: blue, thinking: pulsing amber, speaking: green, error: red
+  - verify
+    * hold → speak → release gets a spoken LLM reply
+    * a follow-up question (within the timeout period) uses the earlier context
+      - (e.g., "what did I just ask?").
+      - and after the timeout, context is gone
+
+### Phase 4: Status Display
+
+* ui.yaml:
+  - round-ring pages from the snippets (idle/listening/thinking + heard text/speaking + reply text/error)
+  - top-layer clock from time:homeassistant
+  - a 30 sec interval update
+  - change the idle text to "Hold button or tap to talk"
+    * remove the wake-word wording
+* verify that each pipeline phase shows the right page and text
+  - long replies wrap or scroll within the circle
+  - the clock updates
+
+### Phase 5: Settings UI (Wheel and Touchscreen)
+
+* settings page will have sections for each of the top-level functions, starting with the LLM Chat function
+* settings pages opened from idle by a long press or swipe
+  - with an LVGL roller/list driven by the wheel (rotate = move, short press = select) and by touch
+* LLM Chat settings pages
+  - assistant/LLM: options list the HA pipeline names
+      - selecting one runs homeassistant.action select.select_option on the device's own pipeline
+  - volume: arc/slider mapped to speaker.volume_set
+    * on the idle page, the wheel adjusts volume directly, with a brief on-screen arc
+  - brightness: backlight
+  - conversation timeout and new chat (reset the conversation now) -- only if cheap to do
+* initially, keep it to these items
+* settings should persist (restore_value globals/number entities) and be mirrored as HA entities
+* verify that:
+  - switching the LLM on the device changes which agent answers
+    * the HA debug view shows the pipeline
+  - volume and brightness persist across reboots
+
+### Phase 6: Add Additional Top-Level Functions
+
+#### Phase 6A: Aircfraft Tracker
+
+* show "radar" screen with range rings and aircraft icons
+  - icons provide indication of things like the type, direction, altitude, and speed of each ADS-B vehicle along with it's callsign
+* use thumbwheel to allow selection among the displayed vehicles and navigation
+  - e.g., highlight icons starting with closest vehicle, and move among them with the scroll wheel, selecting the next closest/further vehicle depending on the direction of the wheel movement
+  - select the highlighted vehicle with a click of the scroll wheel and display it's data in tablular form
+  - allow popping back up to the higher level page
+
+#### Phase 6B: TBD
+
+### Phase 7: Optional Features (TBD)
+
+* micro_wake_word
+* battery level/charging indicator
+* power-off/sleep
+* Himax camera
+* wireless charging
+
+## Risks and Open Items
+
+* full-duplex mic and speaker on one I2S bus
+* the sample rate of TTS audio sent to the speaker
+* PSRAM/LVGL buffer size at 412x412 alongside the voice buffers
+* start with buffer_size: 25%.
+* enable_idf_experimental_features/min_version: 2026.11.0
+  - keep these as-is unless validation complains.
+
+## End-to-End Verification
+
+* after each phase:
+  - Device Builder validate → compile → OTA
+    * check the logs, then run the phase's checks above
+  - final acceptance criteria:
+    * from a cold boot, hold the button, ask a question, get a spoken and on-screen reply
+    * ask a follow-up that relies on context
+    * change the LLM and volume from the device UI
+    * confirm the LED states match each phase
+
+## Status
+
+Built in phases (board → audio → push-to-talk LLM chat → status display →
+settings UI). Current: **Phase 1, board bring-up** (display shows "Hello",
+touch is logged, wheel/button/LED exposed as HA entities). No audio yet.
+
+## Links
+* open-source HW documentation and firmware binaries
+  - https://github.com/Seeed-Studio/OSHW-SenseCAP-Watcher
+* SeeedStudio documentation
+  - https://wiki.seeedstudio.com/watcher
