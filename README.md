@@ -265,10 +265,13 @@ cp secrets.yaml.example secrets.yaml   # then fill in real values
 ## Status
 
 Built in phases (board → audio → push-to-talk LLM chat → status display →
-settings UI). Phases 1-4 work on the device: hold-to-talk or tap-to-talk gets
+settings UI). Phases 1-5 work on the device: hold-to-talk or tap-to-talk gets
 a clean spoken reply from the Ollama pipeline, chat context carries over
-between questions, and the status LED and screen follow each stage.
-Current: **Phase 5, settings UI**.
+between questions, the status LED and screen follow each stage, and the
+settings page (assistant, volume, brightness, status LED, new chat, power
+off) works with the wheel and touch. Battery level, charging status, power
+off and power on also work; the low-battery warning and automatic power off
+are not yet verified.
 
 ### Using push-to-talk
 * hold the wheel button, speak, release

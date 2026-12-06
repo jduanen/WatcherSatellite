@@ -147,6 +147,13 @@ script:
     outline_pad: 3
     outline_color: 0x00E5FF
     outline_opa: COVER
+  # Wheel focus also sets focus_key, which outranks focused and carries the
+  # default theme's faint outline
+  focus_key:
+    outline_width: 4
+    outline_pad: 3
+    outline_color: 0x00E5FF
+    outline_opa: COVER
   edited:
     outline_width: 4
     outline_pad: 3
