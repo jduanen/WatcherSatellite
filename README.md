@@ -286,6 +286,8 @@ Current: **Phase 5, settings UI**.
     new request can stop it, so a reply couldn't be cancelled)
 * the screen shows what was heard while thinking and the reply text while
   speaking (turn the wheel to scroll a long reply)
+  - ESPHome's voice_assistant cuts the reply text to 500 characters (497 +
+    "...") before the display gets it; the spoken reply is complete
   - after the reply finishes, its text stays on screen for 60 s; long-press
     to close it sooner, or press the button to ask the next question
   - short taps are ignored on the reply page: the SPD2010 touch driver can
