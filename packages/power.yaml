@@ -3,9 +3,31 @@
 # Values from Seeed's BSP (SenseCAP-Watcher-Firmware sensecap-watcher.c).
 #
 # Power off: drops the system power hold (expander pin 10). This only turns
-# the device off on battery; on USB power the rail stays up, so after a few
-# seconds the hold is restored and the screen says so.
+# the device off on battery. On USB power the ESP32 keeps running but the
+# display loses power and can't be brought back without re-initializing, so
+# the device reboots and then shows an "On USB power" message.
 # Power on: hold the wheel button ~3 s (handled in hardware).
+
+globals:
+  # Set just before the USB-power reboot so the next boot can explain it
+  - id: power_off_failed
+    type: bool
+    restore_value: true
+    initial_value: "false"
+
+esphome:
+  on_boot:
+    priority: -100
+    then:
+      - if:
+          condition:
+            lambda: return id(power_off_failed);
+          then:
+            - globals.set: {id: power_off_failed, value: "false"}
+            - lvgl.page.show: power_page
+            - lvgl.label.update: {id: power_label, text: "On USB power:\nunplug to power off"}
+            - delay: 4s
+            - lvgl.page.show: idle_page
 
 switch:
   # Enables the battery voltage divider feeding GPIO3
@@ -81,12 +103,13 @@ script:
       - light.turn_off: status_led
       - delay: 1s
       - switch.turn_off: system_power_hold
-      # Still running: USB power is keeping the rail up
+      # Still running: USB power is keeping the ESP32 up, but the display lost
+      # power; reboot to re-initialize everything
       - delay: 3s
       - switch.turn_on: system_power_hold
-      - lvgl.label.update: {id: power_label, text: "On USB power:\nunplug to power off"}
-      - delay: 3s
-      - lvgl.page.show: idle_page
+      - globals.set: {id: power_off_failed, value: "true"}
+      - lambda: global_preferences->sync();
+      - lambda: App.safe_reboot();
 
 lvgl:
   top_layer:

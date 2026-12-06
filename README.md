@@ -335,8 +335,9 @@ Current: **Phase 5, settings UI**.
   - level uses Seeed's voltage curve; voltage is read every 10 s and
     averaged, so it lags changes by about 30 s
 * power off: **Power Off** button in HA, or Settings → Power off
-  - only works on battery: on USB power the device stays on and the screen
-    says to unplug it
+  - only works on battery: on USB power the ESP32 stays on but the display
+    loses power, so the device reboots and then shows "On USB power: unplug
+    to power off"
 * power on: hold the wheel button about 3 s
 
 ## Links
