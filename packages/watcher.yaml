@@ -1,0 +1,9 @@
+# All SenseCAP Watcher packages. The HA stub and dev.yaml include only this
+# file, so adding or removing a package never requires editing HA's stub copy.
+packages:
+  board: !include board.yaml
+  display: !include display.yaml
+  input: !include input.yaml
+  led: !include led.yaml
+  audio: !include audio.yaml
+  voice: !include voice.yaml

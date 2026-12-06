@@ -30,9 +30,4 @@ packages:
     ref: main
     refresh: 0s   # re-pull on every build; raise (e.g. 1d) once stable
     files:
-      - packages/board.yaml
-      - packages/display.yaml
-      - packages/input.yaml
-      - packages/led.yaml
-      - packages/audio.yaml
-      - packages/voice.yaml
+      - packages/watcher.yaml   # pulls in all other packages

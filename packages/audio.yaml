@@ -1,5 +1,15 @@
 # Audio: ES7243E mic ADC + ES8311 speaker DAC on one I2S bus, speaker amp power.
 # Requires board.yaml (main_i2c, io_expander).
+#
+# Speaker volume maps linearly onto the ES8311 DAC volume register:
+# 1.0 = 0xFF = +32 dB digital gain (clips), 0.75 = 0xBF = 0 dB.
+# Boot at 0 dB; never exceed 75%.
+
+esphome:
+  on_boot:
+    priority: -100
+    then:
+      - speaker.volume_set: {id: va_speaker, volume: 75%}
 
 switch:
   - platform: gpio

@@ -82,11 +82,12 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 |---|---|
 | `stub/sensecap-watcher.yaml` | Config to paste into HA's ESPHome Device Builder; pulls `packages/` from this git repo |
 | `dev.yaml` | Same as the stub but includes `packages/` from the local checkout (local validate/flash) |
+| `packages/watcher.yaml` | Includes all the packages below; the only file the stub and `dev.yaml` reference |
 | `packages/board.yaml` | ESP32-S3, PSRAM, I2C/SPI buses, IO expander, power rails, backlight |
 | `packages/display.yaml` | Round QSPI display, SPD2010 touch, LVGL |
 | `packages/input.yaml` | Rotary wheel (`wheel` sensor) and wheel button (`wheel_button`) |
 | `packages/led.yaml` | WS2812 status LED (`status_led`) |
-| `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power |
+| `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power; boots at 75% volume (0 dB on the DAC, the maximum without clipping) |
 | `packages/voice.yaml` | Push-to-talk `voice_assistant` (`va`) on the wheel button, 5 min conversation timeout, status LED states |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 

@@ -22,7 +22,6 @@ voice_assistant:
   speaker: va_speaker
   noise_suppression_level: 2
   auto_gain: 31dBFS
-  volume_multiplier: 2.0
   conversation_timeout: 5min
   on_listening:
     - globals.set: {id: va_error, value: "false"}
