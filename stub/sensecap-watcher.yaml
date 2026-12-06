@@ -3,11 +3,11 @@
 substitutions:
   name: sensecap-watcher
   friendly_name: SenseCAP Watcher
-  comment: "SenseCAP-Watcher-based Home Assistant Voice Satellite"
 
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
+  comment: "SenseCAP-Watcher-based Home Assistant Voice Satellite"
 
 api:
   encryption:
