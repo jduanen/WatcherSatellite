@@ -15,6 +15,11 @@ touchscreen:
     i2c_id: touch_i2c
     display: watcher_display
     update_interval: 20ms
+    # Read touches only when the chip signals new data. Polling makes the
+    # driver report a release whenever no new report is ready, which splits a
+    # drag into many taps. Touch INT is on expander pin 5; GPIO2 is the
+    # expander's shared INT output (also fires on button/charger changes).
+    interrupt_pin: {number: GPIO2, mode: INPUT_PULLUP}
     on_touch:
       - logger.log:
           format: "Touch x=%d y=%d"

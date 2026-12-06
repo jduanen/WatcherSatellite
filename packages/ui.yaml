@@ -25,6 +25,21 @@ interval:
     then:
       - script.execute: update_clock
 
+# Wheel scrolls the reply text (harmless on other pages: the box is hidden).
+# Scrolling also restarts the 60 s hold so a reply being read stays open.
+sensor:
+  - id: !extend wheel
+    on_clockwise:
+      - lambda: lv_obj_scroll_by_bounded(id(reply_box), 0, -40, LV_ANIM_ON);
+      - if:
+          condition: {script.is_running: reply_hold}
+          then: [script.execute: reply_hold]
+    on_anticlockwise:
+      - lambda: lv_obj_scroll_by_bounded(id(reply_box), 0, 40, LV_ANIM_ON);
+      - if:
+          condition: {script.is_running: reply_hold}
+          then: [script.execute: reply_hold]
+
 lvgl:
   default_font: montserrat_20
   style_definitions:
@@ -131,8 +146,9 @@ lvgl:
             styles: ring_base
             clickable: false   # let taps reach the page
             border_color: 0x4CAF50
-        # Long replies scroll by dragging inside this box; a tap still cancels
+        # Long replies scroll with the wheel (or by dragging, if touch allows)
         - obj:
+            id: reply_box
             align: CENTER
             width: 290
             height: 270
