@@ -50,6 +50,16 @@ script:
       - voice_assistant.stop:
       - light.turn_off: status_led
       - lvgl.page.show: idle_page
+  # Speaking page + green LED, once per request (unless cancelled)
+  - id: show_speaking
+    then:
+      - if:
+          condition:
+            lambda: return !id(va_cancelled) && !id(va_replied);
+          then:
+            - globals.set: {id: va_replied, value: "true"}
+            - lvgl.page.show: speaking_page
+            - script.execute: {id: led_show, r: 0.0, g: 1.0, b: 0.0, pulse: false}
   # Keep a finished reply on screen for reading, then return to idle
   - id: reply_hold
     mode: restart
@@ -93,6 +103,16 @@ voice_assistant:
     - lvgl.label.update:
         id: heard_label
         text: !lambda return x.c_str();
+  # With streaming TTS, HA starts the speech while the LLM is still writing;
+  # intent_progress passes the audio URL at that moment (x non-empty). The
+  # reply text (tts_start) only arrives once the whole reply is written.
+  on_intent_progress:
+    - if:
+        condition:
+          lambda: return !x.empty();
+        then:
+          - lvgl.label.update: {id: reply_label, text: "..."}
+          - script.execute: show_speaking
   on_tts_start:
     - logger.log:
         format: "VA reply: %s"
@@ -100,13 +120,7 @@ voice_assistant:
     - lvgl.label.update:
         id: reply_label
         text: !lambda return x.c_str();
-    - if:
-        condition:
-          lambda: return !id(va_cancelled);
-        then:
-          - globals.set: {id: va_replied, value: "true"}
-          - lvgl.page.show: speaking_page
-          - script.execute: {id: led_show, r: 0.0, g: 1.0, b: 0.0, pulse: false}
+    - script.execute: show_speaking
   on_error:
     - globals.set: {id: va_error, value: "true"}
     - logger.log:
