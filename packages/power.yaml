@@ -74,7 +74,9 @@ binary_sensor:
     id: charging
     name: Charging
     device_class: battery_charging
-    pin: {tca9555: io_expander, number: 0, mode: INPUT}
+    # Active low on this hardware (observed), despite Seeed's BSP reading it
+    # as active high
+    pin: {tca9555: io_expander, number: 0, mode: INPUT, inverted: true}
     on_state:
       - script.execute: update_battery_label
 
