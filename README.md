@@ -275,6 +275,9 @@ over between questions. Current: **Phase 4, status display**.
   - `voice_assistant.stop` is not used on release because HA treats a stop
     request as an abort and gives no reply
 * or tap the idle screen to talk; HA's speech detection ends the request
+* the idle page shows "Not connected" until HA is ready to take voice
+  requests (e.g. for ~30 s after boot or an update); talking does nothing until
+  it shows "Ready"
 * press the button, or tap the screen, while a request or reply is in
   progress to cancel it
   - ESPHome can't stop a reply that is already playing on a plain speaker,

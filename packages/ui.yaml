@@ -62,18 +62,21 @@ lvgl:
             styles: ring_base
             clickable: false   # let taps reach the page
             border_color: 0x2A2A2A
+        # Texts switch with HA's voice connection (voice.yaml)
         - label:
+            id: idle_title
             align: CENTER
             y: -20
             styles: big_text
-            text: "Ready"
+            text: "Not connected"
         - label:
+            id: idle_hint
             align: CENTER
             y: 30
             width: 260
             long_mode: WRAP
             styles: sub_text
-            text: "Hold button or tap to talk"
+            text: "Waiting for Home Assistant"
 
     - id: listening_page
       on_short_click:
