@@ -86,6 +86,8 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/display.yaml` | Round QSPI display, SPD2010 touch, LVGL |
 | `packages/input.yaml` | Rotary wheel (`wheel` sensor) and wheel button (`wheel_button`) |
 | `packages/led.yaml` | WS2812 status LED (`status_led`) |
+| `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power |
+| `packages/audio_test.yaml` | Temporary Phase 2 tests: "Test Tone" and "Assist Test" diagnostic buttons (replaced by `voice.yaml` in Phase 3) |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup
@@ -104,6 +106,9 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 * N.B. the stub uses `refresh: 0s`, so every validate/compile re-pulls the
    packages from git; a larger value (e.g. `1d`) caches the clone, and new
    commits won't be seen until it expires
+* N.B. after an update that first adds `voice_assistant`, reload the device in
+   HA (Settings → Devices & services → ESPHome → device → ⋮ → Reload);
+   until then HA doesn't serve voice requests and `voice_assistant.start` does nothing
 
 ### Local (optional)
 ```bash
@@ -152,7 +157,7 @@ cp secrets.yaml.example secrets.yaml   # then fill in real values
 * implement and check configs
   - audio.yaml
     * ES7243E (@0x14): mic on the right channel
-    * ES8311 (?): speaker on the left/mono channel
+    * ES8311 (@0x18): speaker on the left/mono channel
     * amp power on expander pin 12
     * mic and speaker share one I2S bus at 16 kHz/16-bit
 * verify function of
@@ -256,8 +261,9 @@ cp secrets.yaml.example secrets.yaml   # then fill in real values
 ## Status
 
 Built in phases (board → audio → push-to-talk LLM chat → status display →
-settings UI). Current: **Phase 1, board bring-up** (display shows "Hello",
-touch is logged, wheel/button/LED exposed as HA entities). No audio yet.
+settings UI). Phases 1 (board bring-up) and 2 (audio) are verified on the
+device: the speaker plays a test tone, and an Assist run turns speech into
+text and plays the spoken reply. Next: **Phase 3, push-to-talk LLM chat**.
 
 ## Links
 * open-source HW documentation and firmware binaries
