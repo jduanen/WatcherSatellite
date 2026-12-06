@@ -225,7 +225,7 @@ lvgl:
                   width: 260
                   visible_row_count: 3
                   options: ["Loading..."]
-                  text_color: 0x9E9E9E   # unselected rows
+                  text_color: 0xCCCCCC   # unselected rows
                   selected:              # highlighted row
                     bg_color: 0x00E5FF
                     bg_opa: COVER

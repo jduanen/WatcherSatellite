@@ -116,7 +116,7 @@ script:
       - lambda: |-
           bool low = !id(charging).state && id(battery_level).state <= ${battery_warn_level};
           lv_obj_set_style_text_color(id(battery_label),
-              lv_color_hex(low ? 0xFF3030 : 0xAAAAAA), LV_PART_MAIN);
+              lv_color_hex(low ? 0xFF3030 : 0xDDDDDD), LV_PART_MAIN);
   - id: check_battery
     then:
       - lambda: |-
@@ -176,6 +176,7 @@ lvgl:
           align: BOTTOM_MID
           y: -28
           styles: sub_text
+          text_font: montserrat_20   # a bit larger than sub_text
           text: ""
   pages:
     - id: power_page

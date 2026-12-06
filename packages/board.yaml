@@ -83,5 +83,6 @@ light:
     name: Backlight
     output: backlight_pwm
     restore_mode: RESTORE_AND_ON   # always on, keeps the last brightness
+    gamma_correct: 1.0             # linear: slider % = PWM duty %
     default_transition_length: 250ms
     entity_category: config

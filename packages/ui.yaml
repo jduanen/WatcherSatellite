@@ -56,7 +56,7 @@ lvgl:
       text_align: CENTER
     - id: sub_text
       text_font: montserrat_16
-      text_color: 0xAAAAAA
+      text_color: 0xDDDDDD
       text_align: CENTER
 
   top_layer:
@@ -66,6 +66,7 @@ lvgl:
           align: TOP_MID
           y: 28
           styles: sub_text
+          text_font: montserrat_20   # a bit larger than sub_text
           text: "--:--"
 
   pages:
