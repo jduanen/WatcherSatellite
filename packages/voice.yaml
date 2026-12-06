@@ -9,8 +9,8 @@
 #
 # Cancel (button press or screen tap while busy): voice_assistant.stop does not
 # stop a reply that is already playing on a plain speaker (ESPHome only cancels
-# media-player replies), so cancel also mutes the speaker. The rest of the reply
-# then plays silently; the next request unmutes it.
+# media-player replies), so cancel mutes the speaker and keeps stopping it
+# until the assistant is idle, then unmutes.
 #
 # Chat context: HA keeps the conversation (and the LLM's history) as long as a
 # new request starts within conversation_timeout of the previous one.
@@ -33,11 +33,20 @@ globals:
 script:
   - id: va_talk
     then:
-      - script.stop: reply_hold
-      - globals.set: {id: va_cancelled, value: "false"}
-      - speaker.mute_off: va_speaker
-      - microphone.unmute: va_mic
-      - voice_assistant.start:
+      # A cancelled reply may still be draining; never unmute into it
+      - wait_until:
+          condition:
+            not: voice_assistant.is_running
+          timeout: 5s
+      - if:
+          condition:
+            not: voice_assistant.is_running
+          then:
+            - script.stop: reply_hold
+            - globals.set: {id: va_cancelled, value: "false"}
+            - speaker.mute_off: va_speaker
+            - microphone.unmute: va_mic
+            - voice_assistant.start:
   - id: va_cancel
     then:
       - globals.set: {id: va_cancelled, value: "true"}
@@ -45,6 +54,15 @@ script:
       - speaker.mute_on: va_speaker
       - light.turn_off: status_led
       - lvgl.page.show: idle_page
+      # voice_assistant.stop doesn't end speaker playback, so stop the speaker
+      # (discarding buffered audio) until the assistant goes idle; audio still
+      # arriving from HA restarts it, hence the loop
+      - while:
+          condition: voice_assistant.is_running
+          then:
+            - speaker.stop: va_speaker
+            - delay: 200ms
+      - speaker.mute_off: va_speaker
   # Keep a finished reply on screen for reading, then return to idle
   - id: reply_hold
     mode: restart

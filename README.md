@@ -281,9 +281,9 @@ Current: **Phase 5, settings UI**.
   it shows "Ready"
 * press the button while a request or reply is in progress to cancel it;
   on screen, tap while listening/thinking, or long-press while speaking
-  - ESPHome can't stop a reply that is already playing on a plain speaker,
-    so cancel mutes the speaker; the rest of the reply plays silently (the
-    device stays busy until it ends) and the next request unmutes it
+  - ESPHome's voice_assistant.stop doesn't stop a reply already playing on
+    a plain speaker, so cancel mutes the speaker and stops it repeatedly
+    until the assistant is idle (normally well under a second), then unmutes
 * the screen shows what was heard while thinking and the reply text while
   speaking (turn the wheel to scroll a long reply)
   - after the reply finishes, its text stays on screen for 60 s; long-press
