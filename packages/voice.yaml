@@ -22,10 +22,14 @@ globals:
   - id: va_cancelled
     type: bool
     initial_value: "false"
+  - id: va_replied
+    type: bool
+    initial_value: "false"
 
 script:
   - id: va_talk
     then:
+      - script.stop: reply_hold
       - globals.set: {id: va_cancelled, value: "false"}
       - speaker.mute_off: va_speaker
       - microphone.unmute: va_mic
@@ -36,6 +40,12 @@ script:
       - voice_assistant.stop:
       - speaker.mute_on: va_speaker
       - light.turn_off: status_led
+      - lvgl.page.show: idle_page
+  # Keep a finished reply on screen for reading, then return to idle
+  - id: reply_hold
+    mode: restart
+    then:
+      - delay: 60s
       - lvgl.page.show: idle_page
 
 voice_assistant:
@@ -55,6 +65,7 @@ voice_assistant:
     - lvgl.label.update: {id: idle_hint, text: "Waiting for Home Assistant"}
   on_listening:
     - globals.set: {id: va_error, value: "false"}
+    - globals.set: {id: va_replied, value: "false"}
     - lvgl.label.update: {id: heard_label, text: ""}
     - lvgl.label.update: {id: reply_label, text: ""}
     - lvgl.page.show: listening_page
@@ -84,6 +95,7 @@ voice_assistant:
         condition:
           lambda: return !id(va_cancelled);
         then:
+          - globals.set: {id: va_replied, value: "true"}
           - lvgl.page.show: speaking_page
           - light.turn_on: {id: status_led, red: 0%, green: 100%, blue: 0%, brightness: 60%, effect: none}
   on_error:
@@ -108,7 +120,13 @@ voice_assistant:
           lambda: return !id(va_error);
         then:
           - light.turn_off: status_led
-          - lvgl.page.show: idle_page
+          - if:
+              condition:
+                lambda: return id(va_replied) && !id(va_cancelled);
+              then:
+                - script.execute: reply_hold
+              else:
+                - lvgl.page.show: idle_page
 
 binary_sensor:
   - id: !extend wheel_button

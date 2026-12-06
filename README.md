@@ -285,6 +285,8 @@ over between questions. Current: **Phase 4, status display**.
     device stays busy until it ends) and the next request unmutes it
 * the screen shows what was heard while thinking and the reply text while
   speaking (drag to scroll a long reply)
+  - after the reply finishes, its text stays on screen for 60 s; tap to close
+    it sooner, or press the button to ask the next question
 * follow-up questions within 5 minutes of the last one continue the same chat
 * status LED: off = idle, blue = listening, pulsing amber = thinking,
   green = speaking, red (3 s) = error

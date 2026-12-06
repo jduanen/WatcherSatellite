@@ -116,8 +116,15 @@ lvgl:
             text: ""
 
     - id: speaking_page
+      # Tap while the reply plays cancels it; tap after it ends closes the page
       on_short_click:
-        - script.execute: va_cancel
+        - if:
+            condition: voice_assistant.is_running
+            then:
+              - script.execute: va_cancel
+            else:
+              - script.stop: reply_hold
+              - lvgl.page.show: idle_page
       widgets:
         - obj:
             align: CENTER

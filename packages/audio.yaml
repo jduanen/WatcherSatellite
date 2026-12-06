@@ -56,3 +56,7 @@ speaker:
     channel: mono
     sample_rate: 16000
     bits_per_sample: 16bit
+    # HA streams TTS faster than real time; a short buffer overflows on long
+    # replies ("Cannot receive audio, buffer is full") and audio is dropped.
+    # 60 s at 16 kHz/16-bit mono is ~1.9 MB, allocated in PSRAM.
+    buffer_duration: 60s
