@@ -98,6 +98,9 @@ class SSCMACamera : public camera::Camera,
   uint8_t pending_requesters_{0};
   std::vector<char, RAMAllocator<char>> rx_;  // in PSRAM: a picture reply is tens of kB
   uint32_t last_junk_log_{0};
+  // Capture diagnostics: sync level seen, last forced poll
+  bool last_sync_{false};
+  uint32_t last_poll_{0};
   uint8_t *chunk_{nullptr};  // DMA-capable receive buffer
   std::shared_ptr<Jpeg> last_;
   std::vector<camera::CameraListener *> listeners_;

@@ -110,9 +110,26 @@ void SSCMACamera::read_(uint8_t *dst, uint16_t len) {
 }
 
 void SSCMACamera::loop() {
-  if (!this->ready_ || !this->sync_pin_->digital_read())
+  if (!this->ready_)
+    return;
+  const bool sync = this->sync_pin_->digital_read();
+  // While capturing (diagnostics): log sync changes and poll even without sync
+  bool poll = sync;
+  if (this->capturing_) {
+    if (sync != this->last_sync_)
+      ESP_LOGD(TAG, "Sync %s", sync ? "high" : "low");
+    const uint32_t now = millis();
+    if (now - this->last_poll_ >= 50) {
+      this->last_poll_ = now;
+      poll = true;
+    }
+  }
+  this->last_sync_ = sync;
+  if (!poll)
     return;
   uint16_t n = this->available_();
+  if (n > 0 && this->capturing_)
+    ESP_LOGD(TAG, "Available: %u bytes (sync %d)", n, sync);
   while (n > 0) {
     const uint16_t chunk = std::min(n, MAX_READ);
     this->read_(this->chunk_, chunk);
@@ -207,6 +224,9 @@ bool SSCMACamera::capture() {
   if (!this->ready_ || this->capturing_)
     return false;
   this->capturing_ = true;
+  this->last_sync_ = this->sync_pin_->digital_read();
+  ESP_LOGD(TAG, "Sync is %s", this->last_sync_ ? "high" : "low");
+  this->send_("AT+ID?");  // liveness check: always answered
   this->send_("AT+SAMPLE=1");
   this->set_timeout("capture", CAPTURE_TIMEOUT_MS, [this]() { this->fail_capture_("timeout"); });
   return true;
