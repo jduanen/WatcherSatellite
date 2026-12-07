@@ -1,5 +1,5 @@
 # Settings page: assistant (LLM pipeline), volume, brightness, status LED,
-# radar range, new chat, reboot, power off. Requires ui.yaml, voice.yaml, audio.yaml, led.yaml, input.yaml.
+# radar range, screen off delay, new chat, reboot, power off. Requires ui.yaml, voice.yaml, audio.yaml, led.yaml, input.yaml.
 #
 # Open: from the app launcher (long-press the home screen). Navigate: turn the wheel to move focus,
 # press to select/edit (on a slider or roller, turn to change, press again to
@@ -14,6 +14,11 @@
 # Assistant: lists the pipelines from this device's "Assistant" select entity
 # in HA and sets it via a HA action. Requires "Allow the device to perform
 # Home Assistant actions" in the ESPHome integration's device options.
+#
+# Screen off: after the chosen time with no input (touch, wheel turn or
+# button press) the backlight turns off; any input turns it back on. That
+# input also acts as usual (e.g. a turn on the idle page changes the volume,
+# holding the button talks). The screen stays on while the assistant runs.
 
 substitutions:
   # HA entity ID of this device's assistant pipeline select; override in the
@@ -24,6 +29,15 @@ globals:
   # Pipeline option values in roller order ("preferred" = HA's default)
   - id: pipelines
     type: std::vector<std::string>
+  # Seconds of no input before the backlight turns off; 0 = always on
+  - id: screen_timeout
+    type: int
+    restore_value: true
+    initial_value: "0"
+  # The backlight was turned off by the timeout
+  - id: screen_off
+    type: bool
+    initial_value: "false"
 
 binary_sensor:
   - platform: template
@@ -31,6 +45,7 @@ binary_sensor:
     internal: true
   - id: !extend wheel_button
     on_press:
+      - lambda: lv_display_trigger_activity(nullptr);   # counts as input for screen off
       - if:
           condition:
             lambda: return id(settings_page)->is_showing();
@@ -55,6 +70,29 @@ sensor:
           then:
             - media_player.volume_down: va_media
             - script.execute: show_volume
+
+# Screen off: compare LVGL's input inactivity with the chosen timeout
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          if (id(va).is_running()) lv_display_trigger_activity(nullptr);
+      - if:
+          condition:
+            lambda: |-
+              return !id(screen_off) && id(screen_timeout) > 0 &&
+                     lv_display_get_inactive_time(nullptr) >= id(screen_timeout) * 1000u;
+          then:
+            - globals.set: {id: screen_off, value: "true"}
+            - light.turn_off: backlight
+      - if:
+          condition:
+            lambda: |-
+              return id(screen_off) && (id(screen_timeout) == 0 ||
+                     lv_display_get_inactive_time(nullptr) < id(screen_timeout) * 1000u);
+          then:
+            - globals.set: {id: screen_off, value: "false"}
+            - light.turn_on: backlight
 
 text_sensor:
   - platform: homeassistant
@@ -196,6 +234,11 @@ lvgl:
             for (int k = 0; k < 7; k++)
               if (range_values[k] == id(radar_range))
                 lv_roller_set_selected(id(range_roller)->obj, k, LV_ANIM_OFF);
+        - lambda: |-
+            static const int timeout_values[] = {60, 180, 300, 0};
+            for (int k = 0; k < 4; k++)
+              if (timeout_values[k] == id(screen_timeout))
+                lv_roller_set_selected(id(screen_roller)->obj, k, LV_ANIM_OFF);
         - lambda: lv_obj_scroll_to_y(id(settings_list), 0, LV_ANIM_OFF);
         - lvgl.widget.focus: llm_roller
       on_unload:
@@ -274,6 +317,26 @@ lvgl:
                     - light.turn_on:
                         id: backlight
                         brightness: !lambda return x / 100.0f;
+              - label:
+                  styles: sub_text
+                  text: "Screen off"
+              # Seconds; the list must match timeout_values below and in on_load
+              - roller:
+                  id: screen_roller
+                  group: settings_group
+                  scroll_on_focus: true
+                  width: 160
+                  visible_row_count: 3
+                  options: ["1 min", "3 min", "5 min", "Never"]
+                  text_color: 0xCCCCCC
+                  selected:
+                    bg_color: 0x00E5FF
+                    bg_opa: COVER
+                    text_color: 0x000000
+                  on_value:
+                    - lambda: |-
+                        static const int timeout_values[] = {60, 180, 300, 0};
+                        id(screen_timeout) = timeout_values[std::min<int>(lv_roller_get_selected(id(screen_roller)->obj), 3)];
               - label:
                   styles: sub_text
                   text: "Radar range"

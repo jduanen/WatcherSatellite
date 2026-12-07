@@ -144,6 +144,7 @@ script:
                       condition:
                         lambda: return id(idle_page)->is_showing() || id(radar_page)->is_showing();
                       then:
+                        - lambda: lv_display_trigger_activity(nullptr);   # wake the screen
                         - lvgl.page.show: power_page
                         - lvgl.label.update: {id: power_label, text: "Battery low\nPlease charge"}
                         - delay: 4s

@@ -90,7 +90,7 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power, "Media Player" (`va_media`) that plays replies and owns the volume |
 | `packages/voice.yaml` | Push-to-talk `voice_assistant` (`va`), `va_talk`/`va_cancel` scripts, 5 min conversation timeout; drives LED and UI pages |
 | `packages/ui.yaml` | LVGL status pages (idle, listening, thinking, speaking, error) and clock |
-| `packages/settings.yaml` | Settings page (assistant, volume, brightness, status LED, new chat, power off), wheel as LVGL encoder |
+| `packages/settings.yaml` | Settings page (assistant, volume, brightness, screen off, status LED, new chat, power off), wheel as LVGL encoder |
 | `packages/power.yaml` | Battery voltage/level, charging status, power off (HA button and settings item), battery label |
 | `packages/launcher.yaml` | App launcher (Assistant / Aircraft / Settings) and the remembered home app |
 | `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
@@ -285,8 +285,8 @@ and the settings page (assistant, volume, brightness, radar range, status
 LED, new chat, reboot, power off) works with the wheel and touch. The app
 launcher switches between the Assistant and the Aircraft tracker (radar,
 aircraft selection, details with adsbdb lookups). Battery level, charging
-status, power off and power on also work; the low-battery warning and
-automatic power off are not yet verified.
+status, power off, power on and the low-battery warning also work;
+automatic power off is not yet verified.
 
 ### Using push-to-talk
 * hold the wheel button, speak, release
@@ -373,6 +373,11 @@ automatic power off are not yet verified.
     DAC (0 dB is at 75 %; above that is digital gain, which can clip loud
     speech)
   - **Brightness**: backlight, 10-100 % (kept across reboots)
+  - **Screen off**: turn the backlight off after 1, 3 or 5 min with no
+    input, or **Never** (the default; kept across reboots). Any touch, wheel
+    turn or button press turns it back on, and also acts as usual (e.g. a
+    turn on the idle page changes the volume; holding the button talks). The
+    screen stays on while the assistant is running.
   - **Status LED**: same as the Status LED Indicator switch
   - **New chat**: forget the current conversation now
   - **Reboot**: press, then press again within 3 s (also a **Reboot** button
