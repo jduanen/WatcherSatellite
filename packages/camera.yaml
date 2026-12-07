@@ -24,12 +24,22 @@ output:
     id: sd_cs
     pin: GPIO46
 
+switch:
+  # SD card power (expander pin 8): Seeed's BSP turns it on at startup with
+  # the AI chip; the slot shares this SPI bus, and unpowered it can load the
+  # bus lines
+  - platform: gpio
+    id: sd_power
+    pin: {tca9555: io_expander, number: 8, mode: OUTPUT}
+    restore_mode: ALWAYS_ON
+    internal: true
+
 sscma:
   id: himax_camera
   name: Camera
   spi_id: himax_spi
   cs_pin: GPIO21
-  data_rate: 10MHz
+  data_rate: 4MHz   # Seeed uses 12 MHz; lowered while bringing it up
   power_pin: {tca9555: io_expander, number: 11, mode: OUTPUT}
   reset_pin: {tca9555: io_expander, number: 7, mode: OUTPUT}
   sync_pin: {tca9555: io_expander, number: 6, mode: INPUT}
