@@ -12,3 +12,4 @@ packages:
   power: !include power.yaml
   launcher: !include launcher.yaml
   aircraft: !include aircraft.yaml
+  camera: !include camera.yaml

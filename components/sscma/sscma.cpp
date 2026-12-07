@@ -1,0 +1,220 @@
+#include "sscma.h"
+
+#include <cstring>
+
+#include <esp_heap_caps.h>
+
+#include "esphome/components/json/json_util.h"
+#include "esphome/core/alloc_helpers.h"
+#include "esphome/core/log.h"
+
+namespace esphome::sscma {
+
+static const char *const TAG = "sscma";
+
+// SPI transport (as in Seeed's sscma_client_io_spi.c): every request is a
+// 256-byte packet = 4-byte header + up to 250 bytes payload + 0xFF 0xFF.
+static constexpr uint8_t FEATURE_TRANSPORT = 0x10;
+static constexpr uint8_t CMD_READ = 0x01;
+static constexpr uint8_t CMD_WRITE = 0x02;
+static constexpr uint8_t CMD_AVAILABLE = 0x03;
+static constexpr size_t PACKET_SIZE = 256;
+static constexpr size_t MAX_PAYLOAD = 250;
+static constexpr uint16_t MAX_READ = 4095;
+static constexpr uint32_t WAIT_MS = 2;  // between packets / header and data
+static constexpr uint32_t CAPTURE_TIMEOUT_MS = 8000;
+static constexpr size_t MAX_RX = 512 * 1024;
+
+void SSCMACamera::setup() {
+  this->spi_setup();
+  this->chunk_ = static_cast<uint8_t *>(heap_caps_malloc(MAX_READ + 1, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+  if (this->chunk_ == nullptr) {
+    this->mark_failed();
+    return;
+  }
+  this->sync_pin_->setup();
+  this->reset_pin_->setup();
+  if (this->power_pin_ != nullptr) {
+    this->power_pin_->setup();
+    this->power_pin_->digital_write(true);
+  }
+  // Reset pulse (Seeed: low 100 ms, then 200 ms to boot); allow extra boot time
+  this->reset_pin_->digital_write(false);
+  this->set_timeout(100, [this]() {
+    this->reset_pin_->digital_write(true);
+    this->set_timeout(1500, [this]() {
+      this->ready_ = true;
+      this->send_("AT+ID?");
+      this->set_timeout(200, [this]() { this->send_("AT+VER?"); });
+      this->set_timeout(400, [this]() { this->send_("AT+SENSORS?"); });
+      this->set_timeout(600, [this]() { this->send_(str_sprintf("AT+SENSOR=1,1,%d", this->sensor_option_)); });
+    });
+  });
+}
+
+void SSCMACamera::dump_config() {
+  ESP_LOGCONFIG(TAG, "SSCMA (Himax) camera:");
+  LOG_PIN("  Sync pin: ", this->sync_pin_);
+  LOG_PIN("  Reset pin: ", this->reset_pin_);
+  LOG_PIN("  Power pin: ", this->power_pin_);
+  ESP_LOGCONFIG(TAG, "  Sensor option: %d", this->sensor_option_);
+}
+
+void SSCMACamera::send_(const std::string &cmd) {
+  ESP_LOGD(TAG, "-> %s", cmd.c_str());
+  std::string data = cmd + "\r\n";
+  uint8_t buf[PACKET_SIZE];
+  for (size_t pos = 0; pos < data.size(); pos += MAX_PAYLOAD) {
+    const size_t n = std::min(MAX_PAYLOAD, data.size() - pos);
+    memset(buf, 0, sizeof(buf));
+    buf[0] = FEATURE_TRANSPORT;
+    buf[1] = CMD_WRITE;
+    buf[2] = n >> 8;
+    buf[3] = n & 0xFF;
+    memcpy(buf + 4, data.data() + pos, n);
+    buf[4 + n] = 0xFF;
+    buf[5 + n] = 0xFF;
+    delay(WAIT_MS);
+    this->enable();
+    this->write_array(buf, PACKET_SIZE);
+    this->disable();
+  }
+}
+
+uint16_t SSCMACamera::available_() {
+  uint8_t buf[PACKET_SIZE] = {FEATURE_TRANSPORT, CMD_AVAILABLE, 0x00, 0x00, 0xFF, 0xFF};
+  this->enable();
+  this->write_array(buf, PACKET_SIZE);
+  this->disable();
+  delay(WAIT_MS);
+  uint8_t len[2] = {0, 0};
+  this->enable();
+  this->read_array(len, 2);
+  this->disable();
+  const uint16_t n = (len[0] << 8) | len[1];
+  return n == 0xFFFF ? 0 : n;
+}
+
+void SSCMACamera::read_(uint8_t *dst, uint16_t len) {
+  uint8_t buf[PACKET_SIZE] = {FEATURE_TRANSPORT, CMD_READ, static_cast<uint8_t>(len >> 8),
+                              static_cast<uint8_t>(len & 0xFF), 0xFF, 0xFF};
+  this->enable();
+  this->write_array(buf, PACKET_SIZE);
+  this->disable();
+  delay(WAIT_MS);
+  this->enable();
+  this->read_array(dst, len);
+  this->disable();
+}
+
+void SSCMACamera::loop() {
+  if (!this->ready_ || !this->sync_pin_->digital_read())
+    return;
+  uint16_t n = this->available_();
+  while (n > 0) {
+    const uint16_t chunk = std::min(n, MAX_READ);
+    this->read_(this->chunk_, chunk);
+    this->rx_.append(reinterpret_cast<char *>(this->chunk_), chunk);
+    n -= chunk;
+  }
+  if (this->rx_.size() > MAX_RX) {
+    ESP_LOGW(TAG, "Receive buffer overflow, dropping %u bytes", (unsigned) this->rx_.size());
+    this->rx_.clear();
+  }
+  this->process_rx_();
+}
+
+// Replies are "\r{...}\n": take each "}\n" and the last "\r{" before it
+void SSCMACamera::process_rx_() {
+  size_t suffix;
+  while ((suffix = this->rx_.find("}\n")) != std::string::npos) {
+    const size_t prefix = this->rx_.rfind("\r{", suffix);
+    if (prefix != std::string::npos)
+      this->handle_reply_(this->rx_.substr(prefix + 1, suffix + 1 - prefix));
+    this->rx_.erase(0, suffix + 2);
+  }
+}
+
+void SSCMACamera::handle_reply_(const std::string &frame) {
+  JsonDocument doc = json::parse_json(frame);
+  if (doc.isNull()) {
+    ESP_LOGW(TAG, "Unparsable reply (%u bytes)", (unsigned) frame.size());
+    return;
+  }
+  const int type = doc["type"] | -1;
+  const std::string name = doc["name"] | "";
+  const int code = doc["code"] | -1;
+
+  if (type == 1 && name == "SAMPLE") {
+    const char *b64 = doc["data"]["image"] | "";
+    const size_t b64_len = strlen(b64);
+    if (!this->capturing_ || b64_len == 0) {
+      if (this->capturing_)
+        this->fail_capture_("no image in reply");
+      return;
+    }
+    auto jpeg = std::make_shared<Jpeg>();
+    jpeg->data.resize(b64_len * 3 / 4 + 3);
+    const size_t n = base64_decode(reinterpret_cast<const uint8_t *>(b64), b64_len, jpeg->data.data(), jpeg->data.size());
+    jpeg->data.resize(n);
+    if (n < 4 || jpeg->data[0] != 0xFF || jpeg->data[1] != 0xD8) {
+      this->fail_capture_("not a JPEG");
+      return;
+    }
+    ESP_LOGI(TAG, "Picture: %u bytes JPEG", (unsigned) n);
+    this->cancel_timeout("capture");
+    this->capturing_ = false;
+    this->last_ = std::move(jpeg);
+    this->publish_((1 << camera::IDLE) | this->pending_requesters_);
+    this->pending_requesters_ = 0;
+    this->image_callback_.call();
+    return;
+  }
+
+  // Everything else: log it (shortened)
+  std::string data;
+  serializeJson(doc["data"], data);
+  if (data.size() > 300)
+    data = data.substr(0, 300) + "...";
+  ESP_LOGD(TAG, "<- type %d %s code %d: %s", type, name.c_str(), code, data.c_str());
+  if (name == "SAMPLE" && type == 0 && code != 0 && this->capturing_)
+    this->fail_capture_("SAMPLE refused");
+}
+
+bool SSCMACamera::capture() {
+  if (!this->ready_ || this->capturing_)
+    return false;
+  this->capturing_ = true;
+  this->send_("AT+SAMPLE=1");
+  this->set_timeout("capture", CAPTURE_TIMEOUT_MS, [this]() { this->fail_capture_("timeout"); });
+  return true;
+}
+
+void SSCMACamera::fail_capture_(const char *why) {
+  ESP_LOGW(TAG, "Capture failed: %s", why);
+  this->cancel_timeout("capture");
+  this->capturing_ = false;
+  this->pending_requesters_ = 0;
+  this->error_callback_.call();
+}
+
+void SSCMACamera::publish_(uint8_t requesters) {
+  if (!this->last_)
+    return;
+  auto image = std::make_shared<SSCMAImage>(this->last_, requesters);
+  for (auto *l : this->listeners_)
+    l->on_camera_image(image);
+}
+
+// HA asks for a picture: give it the last one taken on the device (that is
+// the one being described); take one if there is none yet.
+void SSCMACamera::request_image(camera::CameraRequester requester) {
+  if (this->last_) {
+    this->publish_(1 << requester);
+    return;
+  }
+  this->pending_requesters_ |= 1 << requester;
+  this->capture();
+}
+
+}  // namespace esphome::sscma

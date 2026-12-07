@@ -95,6 +95,8 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/launcher.yaml` | App launcher (Assistant / Aircraft / Settings) and the remembered home app |
 | `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
 | `components/adsb/` | ESPHome external component: parses `aircraft.json`, distances/bearings, draws the radar blips |
+| `packages/camera.yaml` | Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button (Phase 7, in progress) |
+| `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax; still JPEG pictures as an ESPHome camera |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup
@@ -276,13 +278,15 @@ This is a hardware-only task and shouldn't require any changes (or even awarenes
 ## Status
 
 Built in phases (board → audio → push-to-talk LLM chat → status display →
-settings UI). Phases 1-5 work on the device: hold-to-talk or tap-to-talk gets
-a clean spoken reply from the Ollama pipeline, chat context carries over
-between questions, the status LED and screen follow each stage, and the
-settings page (assistant, volume, brightness, status LED, new chat, power
-off) works with the wheel and touch. Battery level, charging status, power
-off and power on also work; the low-battery warning and automatic power off
-are not yet verified.
+settings UI → apps). Phases 1-5 and 6A work on the device: hold-to-talk or
+tap-to-talk gets a clean spoken reply from the Ollama pipeline, chat context
+carries over between questions, the status LED and screen follow each stage,
+and the settings page (assistant, volume, brightness, radar range, status
+LED, new chat, reboot, power off) works with the wheel and touch. The app
+launcher switches between the Assistant and the Aircraft tracker (radar,
+aircraft selection, details with adsbdb lookups). Battery level, charging
+status, power off and power on also work; the low-battery warning and
+automatic power off are not yet verified.
 
 ### Using push-to-talk
 * hold the wheel button, speak, release

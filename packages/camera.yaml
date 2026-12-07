@@ -1,0 +1,51 @@
+# Camera: the Himax WiseEye2 AI chip and its OV5647 camera, driven over SPI
+# with Seeed's SSCMA AT protocol (components/sscma). Requires board.yaml
+# (io_expander). Pins from Seeed's BSP (sensecap-watcher.h).
+#
+# Phase 7, step 1: bring-up. The chip's ID, version and sensor list are
+# logged at boot ([sscma]); "Take Picture" in HA takes a photo, which shows
+# up in HA's "Camera" entity.
+
+external_components:
+  - source: ${adsb_source}
+    components: [sscma]
+    refresh: 0s
+
+spi:
+  # SPI2, shared with the SD card slot (CS GPIO46, kept high: no SD use)
+  - id: himax_spi
+    interface: spi2
+    clk_pin: GPIO4
+    mosi_pin: GPIO5
+    miso_pin: GPIO6
+
+output:
+  - platform: gpio
+    id: sd_cs
+    pin: GPIO46
+
+sscma:
+  id: himax_camera
+  name: Camera
+  spi_id: himax_spi
+  cs_pin: GPIO21
+  data_rate: 10MHz
+  power_pin: {tca9555: io_expander, number: 11, mode: OUTPUT}
+  reset_pin: {tca9555: io_expander, number: 7, mode: OUTPUT}
+  sync_pin: {tca9555: io_expander, number: 6, mode: INPUT}
+
+esphome:
+  on_boot:
+    - priority: 800
+      then:
+        - output.turn_on: sd_cs
+
+button:
+  - platform: template
+    name: Take Picture
+    icon: mdi:camera
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          if (!id(himax_camera).capture())
+            ESP_LOGW("camera", "Camera not ready or busy");
