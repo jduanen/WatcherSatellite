@@ -1,54 +1,33 @@
-# Camera: the Himax WiseEye2 AI chip and its OV5647 camera, driven over SPI
-# with Seeed's SSCMA AT protocol (components/sscma). Requires board.yaml
+# Camera: the Himax WiseEye2 AI chip and its OV5647 camera, driven
+# with Seeed's SSCMA AT protocol over its UART (components/sscma). Requires board.yaml
 # (io_expander). Pins from Seeed's BSP (sensecap-watcher.h).
 #
-# Phase 7, step 1: bring-up. The chip's ID, version and sensor list are
-# logged at boot ([sscma]); "Take Picture" in HA takes a photo, which shows
-# up in HA's "Camera" entity.
+# Phase 7, step 1: bring-up. The chip's ID and firmware version show in the
+# [sscma] config log; "Take Picture" in HA takes a photo, which shows up in
+# HA's "Camera" entity.
 
 external_components:
   - source: ${adsb_source}
     components: [sscma]
     refresh: 0s
 
-spi:
-  # SPI2, shared with the SD card slot (CS GPIO46, kept high: no SD use)
-  - id: himax_spi
-    interface: spi2
-    clk_pin: GPIO4
-    mosi_pin: GPIO5
-    miso_pin: GPIO6
-
-output:
-  - platform: gpio
-    id: sd_cs
-    pin: GPIO46
-
-switch:
-  # SD card power (expander pin 8): Seeed's BSP turns it on at startup with
-  # the AI chip; the slot shares this SPI bus, and unpowered it can load the
-  # bus lines
-  - platform: gpio
-    id: sd_power
-    pin: {tca9555: io_expander, number: 8, mode: OUTPUT}
-    restore_mode: ALWAYS_ON
-    internal: true
+uart:
+  # The Himax's AT-command UART (Seeed's BSP: UART1, TX GPIO17, RX GPIO18).
+  # The same line goes to the USB port's second serial interface. A picture
+  # reply is ~100 kB at 921600 baud (~1 s), so a large receive buffer covers
+  # main-loop stalls (HTTP polls, redraws).
+  - id: himax_uart
+    tx_pin: GPIO17
+    rx_pin: GPIO18
+    baud_rate: 921600
+    rx_buffer_size: 16384
 
 sscma:
   id: himax_camera
   name: Camera
-  spi_id: himax_spi
-  cs_pin: GPIO21
-  data_rate: 4MHz   # Seeed uses 12 MHz; lowered while bringing it up
+  uart_id: himax_uart
   power_pin: {tca9555: io_expander, number: 11, mode: OUTPUT}
   reset_pin: {tca9555: io_expander, number: 7, mode: OUTPUT}
-  sync_pin: {tca9555: io_expander, number: 6, mode: INPUT}
-
-esphome:
-  on_boot:
-    - priority: 800
-      then:
-        - output.turn_on: sd_cs
 
 button:
   - platform: template

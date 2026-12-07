@@ -1,22 +1,22 @@
 """Camera on the SenseCAP Watcher's Himax WiseEye2 (HX6538) AI chip.
 
 The Himax runs Seeed's SSCMA firmware and is driven with SSCMA AT commands
-over SPI (see SSCMA-Micro docs/protocol and Seeed's sscma_client component,
-both Apache-2.0). This driver only takes still JPEG pictures (AT+SAMPLE) and
+over its UART (921600 baud; see SSCMA-Micro docs/protocol and Seeed's
+sscma_client component, both Apache-2.0). Its SPI link did not answer with
+the factory Himax firmware. This driver only takes still JPEG pictures (AT+SAMPLE) and
 offers them as an ESPHome camera entity; no on-chip models are used.
 """
 
 from esphome import automation, pins
 import esphome.codegen as cg
-from esphome.components import spi
+from esphome.components import uart
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_RESET_PIN, CONF_TRIGGER_ID
 from esphome.core.entity_helpers import setup_entity
 
-DEPENDENCIES = ["esp32", "spi"]
+DEPENDENCIES = ["esp32", "uart"]
 AUTO_LOAD = ["camera", "json"]
 
-CONF_SYNC_PIN = "sync_pin"
 CONF_POWER_PIN = "power_pin"
 CONF_SENSOR_OPTION = "sensor_option"
 CONF_ON_IMAGE = "on_image"
@@ -26,7 +26,7 @@ camera_ns = cg.esphome_ns.namespace("camera")
 Camera = camera_ns.class_("Camera", cg.EntityBase, cg.Component)
 
 sscma_ns = cg.esphome_ns.namespace("sscma")
-SSCMACamera = sscma_ns.class_("SSCMACamera", Camera, spi.SPIDevice)
+SSCMACamera = sscma_ns.class_("SSCMACamera", Camera, uart.UARTDevice)
 ImageTrigger = sscma_ns.class_("ImageTrigger", automation.Trigger.template())
 CaptureErrorTrigger = sscma_ns.class_(
     "CaptureErrorTrigger", automation.Trigger.template()
@@ -36,7 +36,6 @@ CONFIG_SCHEMA = (
     cv.ENTITY_BASE_SCHEMA.extend(
         {
             cv.GenerateID(): cv.declare_id(SSCMACamera),
-            cv.Required(CONF_SYNC_PIN): pins.gpio_input_pin_schema,
             cv.Required(CONF_RESET_PIN): pins.gpio_output_pin_schema,
             cv.Optional(CONF_POWER_PIN): pins.gpio_output_pin_schema,
             # AT+SENSOR option: 0 = 240x240, 1 = 416x416 or 480x480, 2 = 640x480
@@ -51,7 +50,11 @@ CONFIG_SCHEMA = (
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
-    .extend(spi.spi_device_schema(cs_pin_required=True, default_data_rate=10e6))
+    .extend(uart.UART_DEVICE_SCHEMA)
+)
+
+FINAL_VALIDATE_SCHEMA = uart.final_validate_device_schema(
+    "sscma", baud_rate=921600, require_tx=True, require_rx=True
 )
 
 
@@ -59,8 +62,7 @@ async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await setup_entity(var, config, "camera")
     await cg.register_component(var, config)
-    await spi.register_spi_device(var, config)
-    cg.add(var.set_sync_pin(await cg.gpio_pin_expression(config[CONF_SYNC_PIN])))
+    await uart.register_uart_device(var, config)
     cg.add(var.set_reset_pin(await cg.gpio_pin_expression(config[CONF_RESET_PIN])))
     if CONF_POWER_PIN in config:
         cg.add(var.set_power_pin(await cg.gpio_pin_expression(config[CONF_POWER_PIN])))
