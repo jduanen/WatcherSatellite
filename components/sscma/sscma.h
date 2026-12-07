@@ -84,7 +84,7 @@ class SSCMACamera : public camera::Camera,
   uint16_t available_();
   void read_(uint8_t *dst, uint16_t len);
   void process_rx_();
-  void handle_reply_(const std::string &frame);
+  void handle_reply_(const char *frame, size_t len);
   void publish_(uint8_t requesters);
   void fail_capture_(const char *why);
 
@@ -96,7 +96,8 @@ class SSCMACamera : public camera::Camera,
   bool ready_{false};
   bool capturing_{false};
   uint8_t pending_requesters_{0};
-  std::string rx_;
+  std::vector<char, RAMAllocator<char>> rx_;  // in PSRAM: a picture reply is tens of kB
+  uint32_t last_junk_log_{0};
   uint8_t *chunk_{nullptr};  // DMA-capable receive buffer
   std::shared_ptr<Jpeg> last_;
   std::vector<camera::CameraListener *> listeners_;

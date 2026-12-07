@@ -1,5 +1,6 @@
 #include "sscma.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include <esp_heap_caps.h>
@@ -32,6 +33,7 @@ void SSCMACamera::setup() {
     this->mark_failed();
     return;
   }
+  this->rx_.reserve(MAX_RX);
   this->sync_pin_->setup();
   this->reset_pin_->setup();
   if (this->power_pin_ != nullptr) {
@@ -114,31 +116,51 @@ void SSCMACamera::loop() {
   while (n > 0) {
     const uint16_t chunk = std::min(n, MAX_READ);
     this->read_(this->chunk_, chunk);
-    this->rx_.append(reinterpret_cast<char *>(this->chunk_), chunk);
+    if (this->rx_.size() + chunk > MAX_RX) {
+      ESP_LOGW(TAG, "Receive buffer overflow, dropping %u bytes", (unsigned) this->rx_.size());
+      this->rx_.clear();
+    }
+    this->rx_.insert(this->rx_.end(), this->chunk_, this->chunk_ + chunk);
     n -= chunk;
-  }
-  if (this->rx_.size() > MAX_RX) {
-    ESP_LOGW(TAG, "Receive buffer overflow, dropping %u bytes", (unsigned) this->rx_.size());
-    this->rx_.clear();
   }
   this->process_rx_();
 }
 
-// Replies are "\r{...}\n": take each "}\n" and the last "\r{" before it
+// Replies are "\r{...}\n": take each "}\n" and the last "\r{" before it.
+// Bytes outside a reply are dropped, so noise on the bus can't pile up.
 void SSCMACamera::process_rx_() {
-  size_t suffix;
-  while ((suffix = this->rx_.find("}\n")) != std::string::npos) {
-    const size_t prefix = this->rx_.rfind("\r{", suffix);
-    if (prefix != std::string::npos)
-      this->handle_reply_(this->rx_.substr(prefix + 1, suffix + 1 - prefix));
-    this->rx_.erase(0, suffix + 2);
+  static const char SUFFIX[] = "}\n", PREFIX[] = "\r{";
+  auto &rx = this->rx_;
+  for (;;) {
+    auto suffix = std::search(rx.begin(), rx.end(), SUFFIX, SUFFIX + 2);
+    if (suffix == rx.end())
+      break;
+    // Last "\r{" before the suffix
+    auto prefix = std::find_end(rx.begin(), suffix, PREFIX, PREFIX + 2);
+    if (prefix != suffix)
+      this->handle_reply_(&*prefix + 1, suffix - prefix);
+    rx.erase(rx.begin(), suffix + 2);
+  }
+  // Keep only an unfinished reply (from the first "\r{"), or a trailing "\r"
+  auto start = std::search(rx.begin(), rx.end(), PREFIX, PREFIX + 2);
+  if (start == rx.end() && !rx.empty() && rx.back() == '\r')
+    start = rx.end() - 1;
+  if (start != rx.begin()) {
+    const uint32_t now = millis();
+    if (now - this->last_junk_log_ > 5000) {
+      this->last_junk_log_ = now;
+      const size_t n = start - rx.begin();
+      ESP_LOGW(TAG, "Dropping %u bytes outside a reply: %s", (unsigned) n,
+               format_hex_pretty(reinterpret_cast<const uint8_t *>(rx.data()), std::min<size_t>(n, 16)).c_str());
+    }
+    rx.erase(rx.begin(), start);
   }
 }
 
-void SSCMACamera::handle_reply_(const std::string &frame) {
-  JsonDocument doc = json::parse_json(frame);
+void SSCMACamera::handle_reply_(const char *frame, size_t len) {
+  JsonDocument doc = json::parse_json(reinterpret_cast<const uint8_t *>(frame), len);
   if (doc.isNull()) {
-    ESP_LOGW(TAG, "Unparsable reply (%u bytes)", (unsigned) frame.size());
+    ESP_LOGW(TAG, "Unparsable reply (%u bytes)", (unsigned) len);
     return;
   }
   const int type = doc["type"] | -1;
