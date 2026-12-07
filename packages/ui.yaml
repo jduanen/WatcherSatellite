@@ -4,7 +4,8 @@
 #
 # Tap the idle page to talk (HA's speech detection ends the request);
 # tap the listening/thinking pages to cancel; long-press the speaking page.
-# Long-press the idle page to open settings (settings.yaml).
+# Long-press the idle page to open the app launcher (launcher.yaml).
+# Pages that finish return to the home app (show_home).
 
 time:
   - platform: homeassistant
@@ -74,7 +75,7 @@ lvgl:
       on_short_click:
         - script.execute: va_talk
       on_long_press:
-        - lvgl.page.show: settings_page
+        - lvgl.page.show: launcher_page
       widgets:
         - obj:
             align: CENTER
@@ -153,7 +154,7 @@ lvgl:
               - script.execute: va_cancel
             else:
               - script.stop: reply_hold
-              - lvgl.page.show: idle_page
+              - script.execute: show_home
       widgets:
         - obj:
             align: CENTER
@@ -188,7 +189,7 @@ lvgl:
 
     - id: error_page
       on_short_click:
-        - lvgl.page.show: idle_page
+        - script.execute: show_home
       widgets:
         - obj:
             align: CENTER

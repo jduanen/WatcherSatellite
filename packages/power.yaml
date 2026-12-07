@@ -32,17 +32,17 @@ globals:
 
 esphome:
   on_boot:
-    priority: -100
-    then:
-      - if:
-          condition:
-            lambda: return id(power_off_failed);
-          then:
-            - globals.set: {id: power_off_failed, value: "false"}
-            - lvgl.page.show: power_page
-            - lvgl.label.update: {id: power_label, text: "On USB power:\nunplug to power off"}
-            - delay: 4s
-            - lvgl.page.show: idle_page
+    - priority: -100
+      then:
+        - if:
+            condition:
+              lambda: return id(power_off_failed);
+            then:
+              - globals.set: {id: power_off_failed, value: "false"}
+              - lvgl.page.show: power_page
+              - lvgl.label.update: {id: power_label, text: "On USB power:\nunplug to power off"}
+              - delay: 4s
+              - script.execute: show_home
 
 switch:
   # Enables the battery voltage divider feeding GPIO3
@@ -142,7 +142,7 @@ script:
                   - globals.set: {id: low_warned, value: "true"}
                   - if:
                       condition:
-                        lambda: return id(idle_page)->is_showing();
+                        lambda: return id(idle_page)->is_showing() || id(radar_page)->is_showing();
                       then:
                         - lvgl.page.show: power_page
                         - lvgl.label.update: {id: power_label, text: "Battery low\nPlease charge"}
@@ -151,7 +151,7 @@ script:
                             condition:
                               lambda: return id(power_page)->is_showing();
                             then:
-                              - lvgl.page.show: idle_page
+                              - script.execute: show_home
   - id: power_off
     mode: single
     then:

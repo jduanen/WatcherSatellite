@@ -1,0 +1,122 @@
+# App launcher and "home" screen.
+# Requires ui.yaml, settings.yaml, voice.yaml (ptt_enabled), aircraft.yaml.
+#
+# Long-press the home screen to open the launcher: Assistant, Aircraft or
+# Settings, chosen with the wheel (turn, press) or a tap. The chosen app
+# becomes the home screen that every other page returns to (show_home), and
+# is remembered across reboots.
+#
+# The wheel feeds two LVGL encoders (this one and settings.yaml's); each has
+# its own enter key, published only while its page is showing, so a press
+# only ever clicks something on the visible page.
+
+globals:
+  # 0 = Assistant (idle_page), 1 = Aircraft (radar_page)
+  - id: home_app
+    type: int
+    restore_value: true
+    initial_value: "0"
+
+esphome:
+  on_boot:
+    - priority: -50
+      then:
+        - script.execute: show_home
+
+binary_sensor:
+  - platform: template
+    id: launch_enter
+    internal: true
+  - id: !extend wheel_button
+    on_press:
+      - if:
+          condition:
+            lambda: return id(launcher_page)->is_showing();
+          then:
+            - binary_sensor.template.publish: {id: launch_enter, state: ON}
+    on_release:
+      - binary_sensor.template.publish: {id: launch_enter, state: OFF}
+
+script:
+  - id: show_home
+    then:
+      - if:
+          condition:
+            lambda: return id(home_app) == 1;
+          then:
+            - lvgl.page.show: radar_page
+          else:
+            - lvgl.page.show: idle_page
+  - id: open_app
+    parameters:
+      app: int
+    then:
+      - globals.set: {id: home_app, value: !lambda return app;}
+      - script.execute: show_home
+
+lvgl:
+  encoders:
+    - group: launcher_group
+      enter_button: launch_enter
+      sensor: wheel
+  pages:
+    - id: launcher_page
+      on_load:
+        - globals.set: {id: ptt_enabled, value: "false"}
+        - if:
+            condition:
+              lambda: return id(home_app) == 1;
+            then:
+              - lvgl.widget.focus: launch_aircraft
+            else:
+              - lvgl.widget.focus: launch_assistant
+      on_unload:
+        - globals.set: {id: ptt_enabled, value: "true"}
+      widgets:
+        - obj:
+            align: CENTER
+            styles: ring_base
+            clickable: false
+            border_color: 0x9E9E9E
+        - obj:
+            align: CENTER
+            width: 260
+            height: 300
+            bg_opa: TRANSP
+            border_width: 0
+            layout:
+              type: flex
+              pad_row: 16
+              flex_flow: COLUMN
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+            widgets:
+              - label:
+                  styles: big_text
+                  text: "Apps"
+              - button:
+                  id: launch_assistant
+                  group: launcher_group
+                  width: 220
+                  height: 56
+                  on_click:
+                    - script.execute: {id: open_app, app: 0}
+                  widgets:
+                    - label: {align: CENTER, text: "Assistant"}
+              - button:
+                  id: launch_aircraft
+                  group: launcher_group
+                  width: 220
+                  height: 56
+                  on_click:
+                    - script.execute: {id: open_app, app: 1}
+                  widgets:
+                    - label: {align: CENTER, text: "Aircraft"}
+              - button:
+                  group: launcher_group
+                  width: 220
+                  height: 56
+                  on_click:
+                    - lvgl.page.show: settings_page
+                  widgets:
+                    - label: {align: CENTER, text: "Settings"}

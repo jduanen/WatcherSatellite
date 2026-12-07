@@ -10,3 +10,5 @@ packages:
   ui: !include ui.yaml
   settings: !include settings.yaml
   power: !include power.yaml
+  launcher: !include launcher.yaml
+  aircraft: !include aircraft.yaml

@@ -1,0 +1,33 @@
+# Aircraft tracker app: radar of nearby aircraft from a local ADS-B receiver.
+# Requires ui.yaml (styles), launcher.yaml.
+#
+# Step 1 of Phase 6A: the radar page with range rings only; data, aircraft
+# and details come in later steps.
+
+lvgl:
+  pages:
+    - id: radar_page
+      on_long_press:
+        - lvgl.page.show: launcher_page
+      widgets:
+        - obj:
+            align: CENTER
+            styles: ring_base
+            clickable: false
+            border_color: 0x00838F
+        # Range rings at 1/3, 2/3 and full range (radius 170 px)
+        - obj: {align: CENTER, width: 340, height: 340, radius: 170, bg_opa: TRANSP, border_width: 1, border_color: 0x2E7D32, clickable: false}
+        - obj: {align: CENTER, width: 226, height: 226, radius: 113, bg_opa: TRANSP, border_width: 1, border_color: 0x2E7D32, clickable: false}
+        - obj: {align: CENTER, width: 114, height: 114, radius: 57, bg_opa: TRANSP, border_width: 1, border_color: 0x2E7D32, clickable: false}
+        # Home
+        - obj: {align: CENTER, width: 8, height: 8, radius: 4, bg_color: 0xFFFFFF, border_width: 0, clickable: false}
+        - label: {align: CENTER, y: -150, styles: sub_text, text_color: 0x66BB6A, text: "N"}
+        - label: {align: CENTER, x: 150, styles: sub_text, text_color: 0x66BB6A, text: "E"}
+        - label: {align: CENTER, y: 150, styles: sub_text, text_color: 0x66BB6A, text: "S"}
+        - label: {align: CENTER, x: -150, styles: sub_text, text_color: 0x66BB6A, text: "W"}
+        - label:
+            id: radar_status
+            align: CENTER
+            y: 40
+            styles: sub_text
+            text: "No data from receiver"

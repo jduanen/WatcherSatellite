@@ -1,9 +1,9 @@
 # Settings page: assistant (LLM pipeline), volume, brightness, status LED,
 # new chat, power off. Requires ui.yaml, voice.yaml, audio.yaml, led.yaml, input.yaml.
 #
-# Open: long-press the idle page. Navigate: turn the wheel to move focus,
+# Open: from the app launcher (long-press the home screen). Navigate: turn the wheel to move focus,
 # press to select/edit (on a slider or roller, turn to change, press again to
-# finish). Touch also works. "Done" returns to the idle page.
+# finish). Touch also works. "Done" returns to the home screen.
 # On the idle page, turning the wheel changes the volume.
 #
 # The wheel is an LVGL encoder: rotation always feeds LVGL (outside this page
@@ -316,7 +316,7 @@ lvgl:
                   scroll_on_focus: true
                   width: 180
                   on_click:
-                    - lvgl.page.show: idle_page
+                    - script.execute: show_home
                   widgets:
                     - label:
                         align: CENTER

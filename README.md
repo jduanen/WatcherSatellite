@@ -92,6 +92,8 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/ui.yaml` | LVGL status pages (idle, listening, thinking, speaking, error) and clock |
 | `packages/settings.yaml` | Settings page (assistant, volume, brightness, status LED, new chat, power off), wheel as LVGL encoder |
 | `packages/power.yaml` | Battery voltage/level, charging status, power off (HA button and settings item), battery label |
+| `packages/launcher.yaml` | App launcher (Assistant / Aircraft / Settings) and the remembered home app |
+| `packages/aircraft.yaml` | Aircraft tracker app (radar page; in progress) |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup
@@ -234,13 +236,15 @@ cp secrets.yaml.example secrets.yaml   # then fill in real values
 
 #### Phase 6B: TBD
 
-### Phase 7: Optional Features (TBD)
+**TBD**
 
-* micro_wake_word
-* battery level/charging indicator
-* power-off/sleep
-* Himax camera
-* wireless charging
+### Phase 7: Camera and Associated Features
+
+**TBD**
+
+### Phase 8: Wireless Charging Add-On
+
+**TBD**
 
 ## Risks and Open Items
 
@@ -308,8 +312,15 @@ are not yet verified.
 * **Status LED Indicator** switch (device page, Configuration): turns the
   status LED colours on/off
 
+### Apps
+* long-press the home screen to open the launcher: **Assistant**,
+  **Aircraft** or **Settings** (wheel: turn and press; or tap)
+* the chosen app becomes the home screen, which every other page returns to;
+  it is remembered across reboots
+* **Aircraft**: radar of nearby aircraft (Phase 6A, in progress)
+
 ### Settings
-* long-press the idle page to open; "Done" returns to idle
+* open from the launcher; "Done" returns to the home screen
 * turn the wheel to move between items; press to select. On a slider or the
   assistant list, press to start editing, turn to change, press to finish.
   Touch works too.

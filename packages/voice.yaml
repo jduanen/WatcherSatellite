@@ -49,7 +49,7 @@ script:
       - globals.set: {id: va_cancelled, value: "true"}
       - voice_assistant.stop:
       - light.turn_off: status_led
-      - lvgl.page.show: idle_page
+      - script.execute: show_home
   # Speaking page + green LED, once per request (unless cancelled)
   - id: show_speaking
     then:
@@ -65,7 +65,7 @@ script:
     mode: restart
     then:
       - delay: 60s
-      - lvgl.page.show: idle_page
+      - script.execute: show_home
 
 voice_assistant:
   id: va
@@ -133,7 +133,7 @@ voice_assistant:
     - script.execute: {id: led_show, r: 1.0, g: 0.0, b: 0.0, pulse: false}
     - delay: 3s
     - light.turn_off: status_led
-    - lvgl.page.show: idle_page
+    - script.execute: show_home
   on_end:
     # on_end fires when the pipeline ends, before the reply finishes playing
     - wait_until:
@@ -149,7 +149,7 @@ voice_assistant:
               then:
                 - script.execute: reply_hold
               else:
-                - lvgl.page.show: idle_page
+                - script.execute: show_home
 
 binary_sensor:
   - id: !extend wheel_button
