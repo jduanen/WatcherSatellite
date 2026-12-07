@@ -14,10 +14,6 @@
 # new request starts within conversation_timeout of the previous one.
 
 globals:
-  # Push-to-talk on the wheel button; off while the settings page is open
-  - id: ptt_enabled
-    type: bool
-    initial_value: "true"
   - id: va_error
     type: bool
     initial_value: "false"
@@ -156,7 +152,13 @@ binary_sensor:
     on_press:
       - if:
           condition:
-            lambda: return id(ptt_enabled);
+            # The wheel button is the select key on these pages (the radar
+            # pages do their own click/hold-to-talk). Checked by page, not
+            # by flags set in on_load/on_unload: LVGL fires the new page's
+            # load before the old page's unload.
+            lambda: |-
+              return !id(settings_page)->is_showing() && !id(launcher_page)->is_showing() &&
+                     !id(radar_page)->is_showing() && !id(detail_page)->is_showing();
           then:
             - if:
                 condition: voice_assistant.is_running

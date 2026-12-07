@@ -49,6 +49,14 @@ class ADSB : public Component {
   void select_step(int dir, float range_mi);  // +1 = next farther, -1 = nearer
   void clear_selection() { this->selected_hex_.clear(); }
 
+  // Details of the selected aircraft. Type, registration and route come from
+  // adsbdb (https://www.adsbdb.com), looked up once per aircraft.
+  bool needs_info() const;          // selected aircraft not looked up yet
+  std::string info_url() const;     // adsbdb URL for the selected aircraft
+  void set_info(const std::string &hex, int status, const std::string &body);
+  std::string detail_title() const;
+  std::string detail_text() const;
+
  protected:
   struct Blip {
     lv_obj_t *dot{nullptr};
@@ -63,6 +71,10 @@ class ADSB : public Component {
   lv_obj_t *parent_{nullptr};
   lv_obj_t *ring_{nullptr};
   std::string selected_hex_;
+  // adsbdb result for info_hex_
+  std::string info_hex_;
+  std::string no_route_hex_;  // adsbdb didn't know its callsign: look up without
+  std::string info_type_, info_reg_, info_owner_, info_route_, info_cities_;
   float home_lat_{0}, home_lon_{0};
   bool home_set_{false};
   bool ok_{false};

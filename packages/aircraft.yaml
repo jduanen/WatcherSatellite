@@ -11,6 +11,16 @@
 # Dot size = category: small = light/unknown, medium = large aircraft,
 # big = heavy/high-performance, square = rotorcraft.
 # Line = track direction, longer when faster. Callsigns on the nearest 6.
+#
+# Controls (radar and details pages):
+#   turn the wheel  - select the next farther / nearer aircraft (white ring)
+#   click (< 0.5 s) - radar: open details of the selection (or the nearest);
+#                     details: back to the radar. Tapping the screen does
+#                     the same.
+#   hold (>= 0.5 s) - push-to-talk, as on the Assistant page
+#   long-press screen - app launcher
+# Details add type, registration, operator and route from adsbdb
+# (https://www.adsbdb.com, free, no key), looked up once per aircraft.
 
 substitutions:
   # The receiver's aircraft.json; override in the stub
@@ -31,6 +41,10 @@ http_request:
   timeout: 3s
 
 globals:
+  # Wheel button went down on a radar page and hasn't become a hold yet
+  - id: radar_press
+    type: bool
+    initial_value: "false"
   # Radar range in statute miles (Settings)
   - id: radar_range
     type: int
@@ -38,6 +52,20 @@ globals:
     initial_value: "8"
 
 sensor:
+  # Wheel selects aircraft on the radar pages
+  - id: !extend wheel
+    on_clockwise:
+      - if:
+          condition:
+            lambda: return id(radar_page)->is_showing() || id(detail_page)->is_showing();
+          then:
+            - script.execute: {id: radar_select, dir: 1}
+    on_anticlockwise:
+      - if:
+          condition:
+            lambda: return id(radar_page)->is_showing() || id(detail_page)->is_showing();
+          then:
+            - script.execute: {id: radar_select, dir: -1}
   - platform: homeassistant
     id: home_lat
     entity_id: zone.home
@@ -58,7 +86,7 @@ interval:
     then:
       - if:
           condition:
-            lambda: return id(radar_page)->is_showing() && !id(va).is_running();
+            lambda: return (id(radar_page)->is_showing() || id(detail_page)->is_showing()) && !id(va).is_running();
           then:
             - script.execute: adsb_poll
 
@@ -99,10 +127,103 @@ script:
           }
           int n = id(adsb_data).ok() ? id(adsb_data).count_within(range) : 0;
           lv_label_set_text(id(radar_count), id(adsb_data).ok() ? str_sprintf("%d aircraft", n).c_str() : "");
+          lv_label_set_text(id(detail_title), id(adsb_data).detail_title().c_str());
+          lv_label_set_text(id(detail_text), id(adsb_data).detail_text().c_str());
+  # Wheel turned on a radar page
+  - id: radar_select
+    parameters:
+      dir: int
+    then:
+      - lambda: id(adsb_data).select_step(dir, id(radar_range));
+      - script.execute: radar_draw
+      - if:
+          condition:
+            lambda: return id(detail_page)->is_showing();
+          then:
+            - script.execute: adsb_lookup
+  # Short click: radar -> details of the selection (or the nearest); back
+  - id: radar_click
+    then:
+      - if:
+          condition:
+            lambda: return id(radar_page)->is_showing();
+          then:
+            - lambda: id(adsb_data).select_step(0, id(radar_range));
+            - if:
+                condition:
+                  lambda: return id(adsb_data).selected() != nullptr;
+                then:
+                  - script.execute: radar_draw
+                  - lvgl.page.show: detail_page
+          else:
+            - lvgl.page.show: radar_page
+  # Button held 0.5 s on a radar page: talk
+  - id: hold_to_talk
+    mode: restart
+    then:
+      - delay: 500ms
+      - globals.set: {id: radar_press, value: "false"}
+      - if:
+          condition: voice_assistant.is_running
+          then:
+            - script.execute: va_cancel
+          else:
+            - script.execute: va_talk
+  # adsbdb lookup for the selection, once it stops changing
+  - id: adsb_lookup
+    mode: restart
+    then:
+      - delay: 600ms
+      - if:
+          condition:
+            lambda: return id(detail_page)->is_showing() && id(adsb_data).needs_info();
+          then:
+            - http_request.get:
+                url: !lambda return id(adsb_data).info_url();
+                capture_response: true
+                max_response_buffer_size: 16kB
+                on_response:
+                  then:
+                    - lambda: |-
+                        auto *a = id(adsb_data).selected();
+                        if (a != nullptr) id(adsb_data).set_info(a->hex, response->status_code, body);
+                    - script.execute: radar_draw
+                    # Retry without the callsign if adsbdb didn't know it
+                    - if:
+                        condition:
+                          lambda: return id(adsb_data).needs_info();
+                        then:
+                          - script.execute: adsb_lookup
+                on_error:
+                  then:
+                    - lambda: |-
+                        auto *a = id(adsb_data).selected();
+                        if (a != nullptr) id(adsb_data).set_info(a->hex, -1, "");
+                    - script.execute: radar_draw
+
+binary_sensor:
+  - id: !extend wheel_button
+    on_press:
+      - if:
+          condition:
+            lambda: return id(radar_page)->is_showing() || id(detail_page)->is_showing();
+          then:
+            - globals.set: {id: radar_press, value: "true"}
+            - script.execute: hold_to_talk
+    on_release:
+      - if:
+          condition:
+            lambda: return id(radar_press);
+          then:
+            - globals.set: {id: radar_press, value: "false"}
+            - script.stop: hold_to_talk
+            - script.execute: radar_click
 
 lvgl:
   pages:
     - id: radar_page
+      on_short_click:
+        - script.execute: radar_click
       on_long_press:
         - lvgl.page.show: launcher_page
       on_load:
@@ -143,4 +264,35 @@ lvgl:
             align: BOTTOM_MID
             y: -52
             styles: sub_text
+            text: ""
+
+    - id: detail_page
+      on_short_click:
+        - script.execute: radar_click
+      on_long_press:
+        - lvgl.page.show: launcher_page
+      on_load:
+        - script.execute: radar_draw
+        - script.execute: adsb_lookup
+      widgets:
+        - obj:
+            align: CENTER
+            styles: ring_base
+            clickable: false
+            border_color: 0x00838F
+        - label:
+            id: detail_title
+            align: CENTER
+            y: -110
+            styles: big_text
+            text: ""
+        - label:
+            id: detail_text
+            align: CENTER
+            y: 20
+            width: 300
+            long_mode: WRAP
+            text_font: montserrat_20
+            text_color: 0xFFFFFF
+            text_align: CENTER
             text: ""

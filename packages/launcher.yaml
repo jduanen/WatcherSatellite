@@ -1,5 +1,6 @@
 # App launcher and "home" screen.
-# Requires ui.yaml, settings.yaml, voice.yaml (ptt_enabled), aircraft.yaml.
+# Requires ui.yaml, settings.yaml, aircraft.yaml. Push-to-talk is off on this
+# page (voice.yaml).
 #
 # Long-press the home screen to open the launcher: Assistant, Aircraft or
 # Settings, chosen with the wheel (turn, press) or a tap. The chosen app
@@ -62,7 +63,6 @@ lvgl:
   pages:
     - id: launcher_page
       on_load:
-        - globals.set: {id: ptt_enabled, value: "false"}
         - if:
             condition:
               lambda: return id(home_app) == 1;
@@ -70,8 +70,6 @@ lvgl:
               - lvgl.widget.focus: launch_aircraft
             else:
               - lvgl.widget.focus: launch_assistant
-      on_unload:
-        - globals.set: {id: ptt_enabled, value: "true"}
       widgets:
         - obj:
             align: CENTER

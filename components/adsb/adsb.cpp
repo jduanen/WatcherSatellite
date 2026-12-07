@@ -4,6 +4,8 @@
 #include <cmath>
 
 #include "esphome/components/json/json_util.h"
+#include "esphome/core/alloc_helpers.h"
+#include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 
 namespace esphome::adsb {
@@ -120,6 +122,118 @@ void ADSB::select_step(int dir, float range_mi) {
   else
     i = std::clamp(i + dir, 0, n - 1);
   this->selected_hex_ = this->aircraft_[i].hex;
+}
+
+bool ADSB::needs_info() const {
+  const Aircraft *a = this->selected();
+  return a != nullptr && a->hex != this->info_hex_;
+}
+
+std::string ADSB::info_url() const {
+  const Aircraft *a = this->selected();
+  if (a == nullptr)
+    return "";
+  std::string url = "https://api.adsbdb.com/v0/aircraft/" + a->hex;
+  if (!a->flight.empty() && a->hex != this->no_route_hex_)
+    url += "?callsign=" + a->flight;
+  return url;
+}
+
+void ADSB::set_info(const std::string &hex, int status, const std::string &body) {
+  // An unknown callsign fails the whole request: retry without it
+  if (status == 404 && body.find("unknown callsign") != std::string::npos && hex != this->no_route_hex_) {
+    this->no_route_hex_ = hex;
+    return;  // still needs_info()
+  }
+  this->info_hex_ = hex;
+  this->info_type_.clear();
+  this->info_reg_.clear();
+  this->info_owner_.clear();
+  this->info_route_.clear();
+  this->info_cities_.clear();
+  if (status != 200) {
+    ESP_LOGD(TAG, "adsbdb: %s not found (HTTP %d)", hex.c_str(), status);
+    return;
+  }
+  JsonDocument doc = json::parse_json(body);
+  JsonObject ac = doc["response"]["aircraft"];
+  if (!ac.isNull()) {
+    std::string mfr = ac["manufacturer"] | "";
+    std::string type = ac["type"] | "";
+    this->info_type_ = mfr.empty() ? type : mfr + " " + type;
+    this->info_reg_ = ac["registration"] | "";
+    this->info_owner_ = ac["registered_owner"] | "";
+  }
+  JsonObject fr = doc["response"]["flightroute"];
+  if (!fr.isNull()) {
+    std::string airline = fr["airline"]["name"] | "";
+    if (!airline.empty())
+      this->info_owner_ = airline;
+    std::string o = fr["origin"]["iata_code"] | "", d = fr["destination"]["iata_code"] | "";
+    if (!o.empty() && !d.empty())
+      this->info_route_ = o + " " LV_SYMBOL_RIGHT " " + d;
+    std::string oc = fr["origin"]["municipality"] | "", dc = fr["destination"]["municipality"] | "";
+    if (!oc.empty() && !dc.empty())
+      this->info_cities_ = oc + " to " + dc;
+  }
+  ESP_LOGD(TAG, "adsbdb: %s = %s, %s, %s", hex.c_str(), this->info_type_.c_str(), this->info_reg_.c_str(),
+           this->info_route_.c_str());
+}
+
+static std::string thousands(int v) {
+  std::string s = std::to_string(std::abs(v));
+  for (int i = static_cast<int>(s.size()) - 3; i > 0; i -= 3)
+    s.insert(i, ",");
+  return v < 0 ? "-" + s : s;
+}
+
+std::string ADSB::detail_title() const {
+  const Aircraft *a = this->selected();
+  if (a == nullptr)
+    return "Lost contact";
+  return a->flight.empty() ? a->hex : a->flight;
+}
+
+std::string ADSB::detail_text() const {
+  const Aircraft *a = this->selected();
+  if (a == nullptr)
+    return "";
+  static const char *const POINTS[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+  const bool have_info = a->hex == this->info_hex_;
+  std::string t;
+  auto line = [&t](const std::string &l) {
+    if (!l.empty())
+      t += (t.empty() ? "" : "\n") + l;
+  };
+  if (!have_info) {
+    line("Looking up...");
+  } else {
+    line(this->info_type_.empty() ? std::string("Type unknown") : this->info_type_);
+    line(this->info_reg_.empty() ? this->info_owner_
+                                 : (this->info_owner_.empty() ? this->info_reg_
+                                                              : this->info_reg_ + " • " + this->info_owner_));
+    line(this->info_route_);
+    line(this->info_cities_);
+  }
+  if (a->ground) {
+    line("On the ground");
+  } else if (a->has_alt) {
+    std::string alt = thousands(a->alt) + " ft";
+    if (a->vrate >= 300)
+      alt += "  " LV_SYMBOL_UP " " + thousands(a->vrate) + " ft/min";
+    else if (a->vrate <= -300)
+      alt += "  " LV_SYMBOL_DOWN " " + thousands(-a->vrate) + " ft/min";
+    line(alt);
+  }
+  std::string spd;
+  if (!std::isnan(a->gs))
+    spd = str_sprintf("%.0f kt", a->gs);
+  if (!std::isnan(a->track))
+    spd += (spd.empty() ? "" : " • ") + str_sprintf("track %.0f°", a->track);
+  line(spd);
+  line(str_sprintf("%.1f mi %s", a->dist, POINTS[static_cast<int>((a->bearing + 22.5f) / 45.0f) % 8]) +
+       (a->squawk.empty() ? "" : " • squawk " + a->squawk));
+  return t;
 }
 
 // Dot colour by altitude band

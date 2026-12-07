@@ -180,7 +180,6 @@ lvgl:
   pages:
     - id: settings_page
       on_load:
-        - globals.set: {id: ptt_enabled, value: "false"}
         - lvgl.slider.update:
             id: volume_slider
             value: !lambda return id(va_media).volume * 100;
@@ -205,7 +204,6 @@ lvgl:
         - lvgl.label.update: {id: reboot_btn_label, text: "Reboot"}
         - lvgl.label.update: {id: power_btn_label, text: "Power off"}
         - lambda: lv_group_set_editing(id(settings_group), false);
-        - globals.set: {id: ptt_enabled, value: "true"}
       widgets:
         - obj:
             align: CENTER

@@ -241,11 +241,17 @@ cp secrets.yaml.example secrets.yaml   # then fill in real values
 
 ### Phase 7: Camera and Associated Features
 
-**TBD**
+The SenseCap Watcher device has a Himax accelerator that is connected to the device's camera that I would like to make use of in this project.
+
+#### Phase 7A: Image-based Assistant Queries
+
+The first thing I'd like to be able to do is to click on the wheel to take a picture and then send that picture to a (multi-modal) LLM and get back a (written and spoken) description of what the image contains. I'd like to be able to modify the context for these queries so that I can get more or less detailed descriptions
 
 ### Phase 8: Wireless Charging Add-On
 
-**TBD**
+I want to put a new back on the SenseCap Watcher device that includes a larger battery and with wireless charging capability.
+
+This is a hardware-only task and shouldn't require any changes (or even awareness) to the device's software.
 
 ## Risks and Open Items
 
@@ -318,7 +324,7 @@ are not yet verified.
   **Aircraft** or **Settings** (wheel: turn and press; or tap)
 * the chosen app becomes the home screen, which every other page returns to;
   it is remembered across reboots
-* **Aircraft**: radar of nearby aircraft (Phase 6A, in progress), see below
+* **Aircraft**: radar of nearby aircraft, see below
 
 ### Aircraft app
 * data: your ADS-B receiver's `aircraft.json` (readsb / dump1090 / tar1090),
@@ -332,6 +338,19 @@ are not yet verified.
   ground, white unknown), sized by category (small = light/unknown,
   medium = large, big = heavy; square = helicopter), with a line showing its
   direction (longer = faster); the nearest 6 show their callsign
+* controls on the radar and details pages:
+  - turn the wheel: select the next farther / nearer aircraft (white ring)
+  - click the wheel button (or tap the screen): radar -> details of the
+    selection (the nearest if none); details -> back to the radar
+  - hold the wheel button (0.5 s or more): push-to-talk, as on the
+    Assistant page
+  - long-press the screen: app launcher
+* details: callsign, type, registration and operator, route (airport codes
+  and cities), altitude and climb/descent, speed and track, distance and
+  direction from home, squawk; turning the wheel steps through aircraft
+  - type, registration, operator and route come from
+    [adsbdb](https://www.adsbdb.com) (free, no key), looked up once per
+    aircraft
 * the `adsb` component is pulled from this repo on GitHub
   (`adsb_source`), so push `components/` before building in HA; `dev.yaml`
   uses the local copy
