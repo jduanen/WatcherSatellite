@@ -93,7 +93,8 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/settings.yaml` | Settings page (assistant, volume, brightness, status LED, new chat, power off), wheel as LVGL encoder |
 | `packages/power.yaml` | Battery voltage/level, charging status, power off (HA button and settings item), battery label |
 | `packages/launcher.yaml` | App launcher (Assistant / Aircraft / Settings) and the remembered home app |
-| `packages/aircraft.yaml` | Aircraft tracker app (radar page; in progress) |
+| `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
+| `components/adsb/` | ESPHome external component: parses `aircraft.json`, distances/bearings, draws the radar blips |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup
@@ -317,7 +318,23 @@ are not yet verified.
   **Aircraft** or **Settings** (wheel: turn and press; or tap)
 * the chosen app becomes the home screen, which every other page returns to;
   it is remembered across reboots
-* **Aircraft**: radar of nearby aircraft (Phase 6A, in progress)
+* **Aircraft**: radar of nearby aircraft (Phase 6A, in progress), see below
+
+### Aircraft app
+* data: your ADS-B receiver's `aircraft.json` (readsb / dump1090 / tar1090),
+  set as `adsb_url` in the stub's `substitutions:`; polled every 5 s while the
+  radar is showing and the assistant is idle
+* centred on HA's home zone (`zone.home`); north is up
+* range rings at 1/3, 2/3 and full range, labelled in miles; set the range
+  in Settings -> **Radar range** (2-30 mi, default 8)
+* each aircraft: a dot coloured by altitude (orange < 3,000 ft, yellow
+  < 10,000, green < 20,000, light blue < 30,000, violet above; grey on the
+  ground, white unknown), sized by category (small = light/unknown,
+  medium = large, big = heavy; square = helicopter), with a line showing its
+  direction (longer = faster); the nearest 6 show their callsign
+* the `adsb` component is pulled from this repo on GitHub
+  (`adsb_source`), so push `components/` before building in HA; `dev.yaml`
+  uses the local copy
 
 ### Settings
 * open from the launcher; "Done" returns to the home screen

@@ -1,14 +1,113 @@
-# Aircraft tracker app: radar of nearby aircraft from a local ADS-B receiver.
-# Requires ui.yaml (styles), launcher.yaml.
+# Aircraft tracker app: radar of nearby aircraft from a local ADS-B receiver
+# (readsb / dump1090 / tar1090 aircraft.json). Requires ui.yaml (styles),
+# launcher.yaml, voice.yaml (va), components/adsb.
 #
-# Step 1 of Phase 6A: the radar page with range rings only; data, aircraft
-# and details come in later steps.
+# Polls adsb_url every 5 s, only while the radar is showing and the voice
+# assistant is idle. Positions are relative to HA's home zone (zone.home).
+# Range: Settings -> "Radar range" (radar_range, miles).
+#
+# Dot colour = altitude: orange < 3k ft, yellow < 10k, green < 20k,
+# light blue < 30k, violet above, grey on the ground, white unknown.
+# Dot size = category: small = light/unknown, medium = large aircraft,
+# big = heavy/high-performance, square = rotorcraft.
+# Line = track direction, longer when faster. Callsigns on the nearest 6.
+
+substitutions:
+  # The receiver's aircraft.json; override in the stub
+  adsb_url: http://adsb.local/tar1090/data/aircraft.json
+  # Where the adsb component comes from: this repo on GitHub (the HA Device
+  # Builder needs that), or a local path (dev.yaml: "components")
+  adsb_source: github://jduanen/WatcherSatellite@main
+
+external_components:
+  - source: ${adsb_source}
+    components: [adsb]
+    refresh: 0s
+
+adsb:
+  id: adsb_data
+
+http_request:
+  timeout: 3s
+
+globals:
+  # Radar range in statute miles (Settings)
+  - id: radar_range
+    type: int
+    restore_value: true
+    initial_value: "8"
+
+sensor:
+  - platform: homeassistant
+    id: home_lat
+    entity_id: zone.home
+    attribute: latitude
+    internal: true
+    on_value:
+      - lambda: id(adsb_data).set_home(id(home_lat).state, id(home_lon).state);
+  - platform: homeassistant
+    id: home_lon
+    entity_id: zone.home
+    attribute: longitude
+    internal: true
+    on_value:
+      - lambda: id(adsb_data).set_home(id(home_lat).state, id(home_lon).state);
+
+interval:
+  - interval: 5s
+    then:
+      - if:
+          condition:
+            lambda: return id(radar_page)->is_showing() && !id(va).is_running();
+          then:
+            - script.execute: adsb_poll
+
+script:
+  - id: adsb_poll
+    mode: single
+    then:
+      - http_request.get:
+          url: ${adsb_url}
+          capture_response: true
+          max_response_buffer_size: 128kB
+          on_response:
+            then:
+              - lambda: |-
+                  if (response->status_code != 200 || !id(adsb_data).update(body))
+                    id(adsb_data).set_failed();
+              - script.execute: radar_draw
+          on_error:
+            then:
+              - lambda: id(adsb_data).set_failed();
+              - script.execute: radar_draw
+  # Redraw aircraft, ring distances and the status texts
+  - id: radar_draw
+    then:
+      - lambda: |-
+          float range = id(radar_range);
+          id(adsb_data).draw(id(radar_page)->obj, range, 170);
+          auto fmt = [](float v) { return v < 10 && v != (int) v ? str_sprintf("%.1f", v) : str_sprintf("%.0f", v); };
+          lv_label_set_text(id(ring1_label), fmt(range / 3).c_str());
+          lv_label_set_text(id(ring2_label), fmt(range * 2 / 3).c_str());
+          lv_label_set_text(id(ring3_label), (fmt(range) + " mi").c_str());
+          if (!id(adsb_data).has_home()) {
+            lv_label_set_text(id(radar_status), "Waiting for home location");
+          } else if (!id(adsb_data).ok()) {
+            lv_label_set_text(id(radar_status), "No data from receiver");
+          } else {
+            lv_label_set_text(id(radar_status), "");
+          }
+          int n = id(adsb_data).ok() ? id(adsb_data).count_within(range) : 0;
+          lv_label_set_text(id(radar_count), id(adsb_data).ok() ? str_sprintf("%d aircraft", n).c_str() : "");
 
 lvgl:
   pages:
     - id: radar_page
       on_long_press:
         - lvgl.page.show: launcher_page
+      on_load:
+        - script.execute: radar_draw
+        - script.execute: adsb_poll
       widgets:
         - obj:
             align: CENTER
@@ -19,6 +118,14 @@ lvgl:
         - obj: {align: CENTER, width: 340, height: 340, radius: 170, bg_opa: TRANSP, border_width: 1, border_color: 0x2E7D32, clickable: false}
         - obj: {align: CENTER, width: 226, height: 226, radius: 113, bg_opa: TRANSP, border_width: 1, border_color: 0x2E7D32, clickable: false}
         - obj: {align: CENTER, width: 114, height: 114, radius: 57, bg_opa: TRANSP, border_width: 1, border_color: 0x2E7D32, clickable: false}
+        # Ring distances, on the north-east diagonal
+        - label: {id: ring1_label, align: CENTER, x: 48, y: -44, styles: sub_text, text_color: 0x66BB6A, text: ""}
+        - label: {id: ring2_label, align: CENTER, x: 88, y: -84, styles: sub_text, text_color: 0x66BB6A, text: ""}
+        - label: {id: ring3_label, align: CENTER, x: 132, y: -124, styles: sub_text, text_color: 0x66BB6A, text: ""}
+        # Faint N-S / E-W cross (also makes ESPHome build LVGL's line
+        # widget, which the adsb component uses for track lines)
+        - line: {align: CENTER, points: [[0, 0], [0, 340]], line_width: 1, line_color: 0x1B5E20}
+        - line: {align: CENTER, points: [[0, 0], [340, 0]], line_width: 1, line_color: 0x1B5E20}
         # Home
         - obj: {align: CENTER, width: 8, height: 8, radius: 4, bg_color: 0xFFFFFF, border_width: 0, clickable: false}
         - label: {align: CENTER, y: -150, styles: sub_text, text_color: 0x66BB6A, text: "N"}
@@ -30,4 +137,10 @@ lvgl:
             align: CENTER
             y: 40
             styles: sub_text
-            text: "No data from receiver"
+            text: ""
+        - label:
+            id: radar_count
+            align: BOTTOM_MID
+            y: -52
+            styles: sub_text
+            text: ""

@@ -1,5 +1,5 @@
 # Settings page: assistant (LLM pipeline), volume, brightness, status LED,
-# new chat, power off. Requires ui.yaml, voice.yaml, audio.yaml, led.yaml, input.yaml.
+# radar range, new chat, power off. Requires ui.yaml, voice.yaml, audio.yaml, led.yaml, input.yaml.
 #
 # Open: from the app launcher (long-press the home screen). Navigate: turn the wheel to move focus,
 # press to select/edit (on a slider or roller, turn to change, press again to
@@ -185,6 +185,11 @@ lvgl:
             state:
               checked: !lambda return id(led_enabled).state;
         - lvgl.label.update: {id: settings_msg, text: ""}
+        - lambda: |-
+            static const int range_values[] = {2, 3, 6, 8, 10, 20, 30};
+            for (int k = 0; k < 7; k++)
+              if (range_values[k] == id(radar_range))
+                lv_roller_set_selected(id(range_roller)->obj, k, LV_ANIM_OFF);
         - lambda: lv_obj_scroll_to_y(id(settings_list), 0, LV_ANIM_OFF);
         - lvgl.widget.focus: llm_roller
       on_unload:
@@ -262,6 +267,26 @@ lvgl:
                     - light.turn_on:
                         id: backlight
                         brightness: !lambda return x / 100.0f;
+              - label:
+                  styles: sub_text
+                  text: "Radar range"
+              # Miles; the list must match range_values below and in on_load
+              - roller:
+                  id: range_roller
+                  group: settings_group
+                  scroll_on_focus: true
+                  width: 160
+                  visible_row_count: 3
+                  options: ["2 mi", "3 mi", "6 mi", "8 mi", "10 mi", "20 mi", "30 mi"]
+                  text_color: 0xCCCCCC
+                  selected:
+                    bg_color: 0x00E5FF
+                    bg_opa: COVER
+                    text_color: 0x000000
+                  on_value:
+                    - lambda: |-
+                        static const int range_values[] = {2, 3, 6, 8, 10, 20, 30};
+                        id(radar_range) = range_values[std::min<int>(lv_roller_get_selected(id(range_roller)->obj), 6)];
               - label:
                   styles: sub_text
                   text: "Status LED"

@@ -3,6 +3,8 @@
 substitutions:
   name: sensecap-watcher
   friendly_name: SenseCAP Watcher
+  adsb_url: http://192.168.166.10/tar1090/data/aircraft.json
+  adsb_source: components   # local adsb component instead of GitHub
 
 esphome:
   name: ${name}
