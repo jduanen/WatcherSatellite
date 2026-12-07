@@ -88,3 +88,8 @@ light:
     gamma_correct: 1.0             # linear: slider % = PWM duty %
     default_transition_length: 250ms
     entity_category: config
+
+button:
+  # Reboot from HA (the device's Settings page has the same)
+  - platform: restart
+    name: Reboot

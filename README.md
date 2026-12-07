@@ -352,7 +352,8 @@ are not yet verified.
   - **Brightness**: backlight, 10-100 % (kept across reboots)
   - **Status LED**: same as the Status LED Indicator switch
   - **New chat**: forget the current conversation now
-  - **Reboot**: press, then press again within 3 s
+  - **Reboot**: press, then press again within 3 s (also a **Reboot** button
+    in HA)
   - **Power off**: press, then press again within 3 s
 * on the idle page, turning the wheel changes the volume
 * HA requirements for **Assistant**
