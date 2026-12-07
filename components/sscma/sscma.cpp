@@ -4,6 +4,11 @@
 #include <cstring>
 
 #include <esp_heap_caps.h>
+#include <rom/tjpgd.h>
+
+#ifdef USE_LVGL
+#include <src/misc/cache/instance/lv_image_cache.h>
+#endif
 
 #include "esphome/components/json/json_util.h"
 #include "esphome/core/alloc_helpers.h"
@@ -222,6 +227,14 @@ void SSCMACamera::handle_reply_(const char *frame, size_t len) {
     this->fail_capture_("SAMPLE refused");
 }
 
+void SSCMACamera::set_resolution(int opt) {
+  if (opt == this->sensor_option_)
+    return;
+  this->sensor_option_ = opt;
+  if (this->ready_)
+    this->send_(str_sprintf("AT+SENSOR=1,1,%d", opt));
+}
+
 bool SSCMACamera::capture() {
   if (!this->ready_ || this->capturing_)
     return false;
@@ -257,5 +270,92 @@ void SSCMACamera::request_image(camera::CameraRequester requester) {
   this->pending_requesters_ |= 1 << requester;
   this->capture();
 }
+
+#ifdef USE_LVGL
+// ROM TJpgDec (JD_FORMAT 0: RGB888 output), converted to RGB565
+namespace {
+struct DecodeCtx {
+  const uint8_t *src;
+  size_t len, pos;
+  uint16_t *out;
+  int width;
+};
+
+UINT jpeg_in(JDEC *jd, BYTE *buf, UINT n) {
+  auto *c = static_cast<DecodeCtx *>(jd->device);
+  n = std::min<size_t>(n, c->len - c->pos);
+  if (buf != nullptr)
+    memcpy(buf, c->src + c->pos, n);
+  c->pos += n;
+  return n;
+}
+
+UINT jpeg_out(JDEC *jd, void *bitmap, JRECT *r) {
+  auto *c = static_cast<DecodeCtx *>(jd->device);
+  const uint8_t *p = static_cast<const uint8_t *>(bitmap);
+  for (int y = r->top; y <= r->bottom; y++) {
+    uint16_t *row = c->out + y * c->width;
+    for (int x = r->left; x <= r->right; x++, p += 3)
+      row[x] = ((p[0] & 0xF8) << 8) | ((p[1] & 0xFC) << 3) | (p[2] >> 3);
+  }
+  return 1;
+}
+}  // namespace
+
+bool SSCMACamera::draw_last(lv_obj_t *parent, int box) {
+  if (!this->last_)
+    return false;
+  static constexpr size_t WORK_SIZE = 4096;  // TJpgDec needs ~3.1 kB
+  auto *work = static_cast<uint8_t *>(heap_caps_malloc(WORK_SIZE, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+  if (work == nullptr)
+    return false;
+  DecodeCtx ctx{this->last_->data.data(), this->last_->data.size(), 0, nullptr, 0};
+  JDEC jd;
+  bool ok = jd_prepare(&jd, jpeg_in, work, WORK_SIZE, &ctx) == JDR_OK;
+  if (ok) {
+    if (this->image_ != nullptr)
+      lv_image_cache_drop(&this->dsc_);  // LVGL may cache the old pixels
+    this->pixels_.resize(static_cast<size_t>(jd.width) * jd.height);
+    ctx.out = this->pixels_.data();
+    ctx.width = jd.width;
+    ok = jd_decomp(&jd, jpeg_out, 0) == JDR_OK;
+  }
+  heap_caps_free(work);
+  if (!ok) {
+    ESP_LOGW(TAG, "JPEG decode failed");
+    return false;
+  }
+
+  this->dsc_.header.magic = LV_IMAGE_HEADER_MAGIC;
+  this->dsc_.header.cf = LV_COLOR_FORMAT_RGB565;
+  this->dsc_.header.w = jd.width;
+  this->dsc_.header.h = jd.height;
+  this->dsc_.header.stride = jd.width * 2;
+  this->dsc_.data_size = this->pixels_.size() * 2;
+  this->dsc_.data = reinterpret_cast<const uint8_t *>(this->pixels_.data());
+
+  if (this->frame_ == nullptr || lv_obj_get_parent(this->frame_) != parent) {
+    // Round frame that clips the picture; behind the page's other widgets
+    this->frame_ = lv_obj_create(parent);
+    lv_obj_set_style_radius(this->frame_, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_clip_corner(this->frame_, true, 0);
+    lv_obj_set_style_border_width(this->frame_, 0, 0);
+    lv_obj_set_style_pad_all(this->frame_, 0, 0);
+    lv_obj_set_style_bg_opa(this->frame_, LV_OPA_TRANSP, 0);
+    lv_obj_set_scrollable(this->frame_, false);
+    lv_obj_set_clickable(this->frame_, false);
+    lv_obj_move_to_index(this->frame_, 0);
+    this->image_ = lv_image_create(this->frame_);
+  }
+  lv_obj_set_size(this->frame_, box, box);
+  lv_obj_center(this->frame_);
+  lv_image_set_src(this->image_, &this->dsc_);
+  // Cover the frame: shorter side = box
+  lv_image_set_scale(this->image_, 256 * box / std::min(jd.width, jd.height) + 1);
+  lv_obj_center(this->image_);
+  lv_obj_invalidate(this->frame_);
+  return true;
+}
+#endif
 
 }  // namespace esphome::sscma

@@ -142,7 +142,7 @@ script:
                   - globals.set: {id: low_warned, value: "true"}
                   - if:
                       condition:
-                        lambda: return id(idle_page)->is_showing() || id(radar_page)->is_showing();
+                        lambda: return id(idle_page)->is_showing() || id(radar_page)->is_showing() || id(camera_page)->is_showing();
                       then:
                         - lambda: lv_display_trigger_activity(nullptr);   # wake the screen
                         - lvgl.page.show: power_page

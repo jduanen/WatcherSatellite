@@ -11,6 +11,10 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 
+#ifdef USE_LVGL
+#include <lvgl.h>
+#endif
+
 namespace esphome::sscma {
 
 /// One JPEG picture, shared between the camera listeners (API) and the UI.
@@ -56,6 +60,8 @@ class SSCMACamera : public camera::Camera,
   void set_reset_pin(GPIOPin *pin) { this->reset_pin_ = pin; }
   void set_power_pin(GPIOPin *pin) { this->power_pin_ = pin; }
   void set_sensor_option(int opt) { this->sensor_option_ = opt; }
+  /// Change the AT+SENSOR option (resolution) now, or at start-up if not ready yet.
+  void set_resolution(int opt);
 
   void setup() override;
   void loop() override;
@@ -68,6 +74,11 @@ class SSCMACamera : public camera::Camera,
   bool is_capturing() const { return this->capturing_; }
   /// The last picture (JPEG), or nullptr.
   std::shared_ptr<Jpeg> last_image() const { return this->last_; }
+#ifdef USE_LVGL
+  /// Show the last picture on parent, centred and cropped to a circle of
+  /// diameter box px (decoded with the ESP32-S3's ROM JPEG decoder).
+  bool draw_last(lv_obj_t *parent, int box);
+#endif
 
   void add_on_image_callback(std::function<void()> &&cb) { this->image_callback_.add(std::move(cb)); }
   void add_on_capture_error_callback(std::function<void()> &&cb) { this->error_callback_.add(std::move(cb)); }
@@ -100,7 +111,14 @@ class SSCMACamera : public camera::Camera,
   uint8_t *chunk_{nullptr};  // DMA-capable receive buffer
   uint32_t reply_until_{0};  // poll without sync until then
   uint32_t last_poll_{0};
-  std::string chip_id_, chip_version_;  // from AT+ID? / AT+VER?, for dump_config
+  std::string chip_id_, chip_version_;
+#ifdef USE_LVGL
+  // Decoded picture shown by draw_last (RGB565, PSRAM)
+  std::vector<uint16_t, RAMAllocator<uint16_t>> pixels_;
+  lv_image_dsc_t dsc_{};
+  lv_obj_t *frame_{nullptr};
+  lv_obj_t *image_{nullptr};
+#endif  // from AT+ID? / AT+VER?, for dump_config
   std::shared_ptr<Jpeg> last_;
   std::vector<camera::CameraListener *> listeners_;
   CallbackManager<void()> image_callback_;

@@ -10,6 +10,7 @@ from esphome import automation, pins
 import esphome.codegen as cg
 from esphome.components import spi
 import esphome.config_validation as cv
+import esphome.final_validate as fv
 from esphome.const import CONF_ID, CONF_RESET_PIN, CONF_TRIGGER_ID
 from esphome.core.entity_helpers import setup_entity
 
@@ -53,6 +54,20 @@ CONFIG_SCHEMA = (
     .extend(cv.COMPONENT_SCHEMA)
     .extend(spi.spi_device_schema(cs_pin_required=True, default_data_rate=12e6))
 )
+
+
+
+def _enable_lvgl_image(config):
+    # draw_last() shows pictures with LVGL's image widget, which ESPHome only
+    # compiles in when a YAML image widget uses it
+    if "lvgl" in fv.full_config.get():
+        from esphome.components.lvgl import defines as lvgl_df
+
+        lvgl_df.add_lv_use("image")
+    return config
+
+
+FINAL_VALIDATE_SCHEMA = _enable_lvgl_image
 
 
 async def to_code(config):

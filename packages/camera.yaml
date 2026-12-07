@@ -2,12 +2,23 @@
 # with Seeed's SSCMA AT protocol over SPI (components/sscma). Requires board.yaml
 # (io_expander). Pins from Seeed's BSP (sensecap-watcher.h).
 #
-# Phase 7, step 1: bring-up. The chip's ID and firmware version show in the
-# [sscma] config log; "Take Picture" in HA takes a photo, which shows up in
-# HA's "Camera" entity.
+# Camera app (launcher): click the wheel (or tap) to take a picture, which
+# is shown on screen; hold the wheel to talk. "Take Picture" in HA also takes
+# one, and the last picture is HA's "Camera" entity. Resolution: HA's
+# "Camera Resolution" (416x416 or 640x480).
+#
+# Assistant: while the Camera app is the home app, the device sets its
+# "Assistant" select to the pipeline chosen in HA's "Assistant 2" select (a
+# multimodal model) and puts the previous one back when another app is
+# chosen. HA itself only picks "Assistant 2" by wake word, which this device
+# doesn't use. Requires "Allow the device to perform Home Assistant actions".
 #
 # The Himax needs >= 4 ms between SPI transfers (the driver waits 10 ms);
 # with Seeed's 2 ms it ignores commands and MISO repeats one stale byte.
+
+substitutions:
+  # HA entity ID of this device's second pipeline select (Camera app)
+  assistant2_select: select.sensecap_watcher_assistant_2
 
 external_components:
   - source: ${adsb_source}
@@ -36,12 +47,144 @@ sscma:
   power_pin: {tca9555: io_expander, number: 11, mode: OUTPUT}
   reset_pin: {tca9555: io_expander, number: 7, mode: OUTPUT}
   sync_pin: {tca9555: io_expander, number: 6, mode: INPUT}
+  on_image:
+    - lambda: id(himax_camera).draw_last(id(camera_page)->obj, 360);
+    - lvgl.widget.hide: camera_status
+  on_capture_error:
+    - lvgl.label.update: {id: camera_status, text: "Camera error"}
+    - lvgl.widget.show: camera_status
 
 esphome:
   on_boot:
     - priority: 800
       then:
         - output.turn_on: sd_cs
+
+
+globals:
+  # Wheel button pressed on the camera page: click unless held 500 ms
+  - id: camera_press
+    type: bool
+    initial_value: "false"
+  # The Assistant pipeline to put back when leaving the Camera app
+  - id: main_pipeline
+    type: std::string
+    restore_value: true
+
+select:
+  - platform: template
+    id: camera_resolution
+    name: Camera Resolution
+    icon: mdi:image-size-select-large
+    entity_category: config
+    options: ["416x416", "640x480"]
+    initial_option: "416x416"
+    optimistic: true
+    restore_value: true
+    on_value:
+      # AT+SENSOR options: 1 = 416x416, 3 = 640x480
+      - lambda: |-
+          id(himax_camera).set_resolution(i == 1 ? 3 : 1);
+
+text_sensor:
+  - platform: homeassistant
+    id: ha_pipeline2
+    entity_id: ${assistant2_select}
+    internal: true
+    on_value:
+      - if:
+          condition:
+            lambda: return id(home_app) == 2;
+          then:
+            - script.execute: set_app_pipeline
+  # Track the main pipeline while the Camera app isn't active
+  - id: !extend ha_pipeline_current
+    on_value:
+      - lambda: |-
+          if (id(home_app) != 2 && !x.empty())
+            id(main_pipeline) = x;
+
+script:
+  # Camera app -> Assistant 2's pipeline; other apps -> the main one
+  - id: set_app_pipeline
+    then:
+      - if:
+          condition:
+            lambda: |-
+              const std::string &want = id(home_app) == 2 ? id(ha_pipeline2).state : id(main_pipeline);
+              return !want.empty() && want != id(ha_pipeline_current).state;
+          then:
+            - homeassistant.action:
+                action: select.select_option
+                data:
+                  entity_id: ${assistant_select}
+                  option: !lambda |-
+                    return id(home_app) == 2 ? id(ha_pipeline2).state : id(main_pipeline);
+  - id: camera_click
+    then:
+      - if:
+          condition:
+            lambda: return !id(himax_camera).is_capturing();
+          then:
+            - lvgl.label.update:
+                id: camera_status
+                text: !lambda |-
+                  return std::string(id(himax_camera).capture() ? "Taking picture..." : "Camera not ready");
+            - lvgl.widget.show: camera_status
+  - id: camera_hold
+    mode: restart
+    then:
+      - delay: 500ms
+      - globals.set: {id: camera_press, value: "false"}
+      - if:
+          condition: voice_assistant.is_running
+          then:
+            - script.execute: va_cancel
+          else:
+            - script.execute: va_talk
+
+binary_sensor:
+  # On the camera page: click = take a picture, hold = talk
+  - id: !extend wheel_button
+    on_press:
+      - if:
+          condition:
+            lambda: return id(camera_page)->is_showing();
+          then:
+            - globals.set: {id: camera_press, value: "true"}
+            - script.execute: camera_hold
+    on_release:
+      - if:
+          condition:
+            lambda: return id(camera_press);
+          then:
+            - globals.set: {id: camera_press, value: "false"}
+            - script.stop: camera_hold
+            - script.execute: camera_click
+
+lvgl:
+  pages:
+    - id: camera_page
+      on_short_click:
+        - script.execute: camera_click
+      on_long_press:
+        - lvgl.page.show: launcher_page
+      widgets:
+        - obj:
+            align: CENTER
+            styles: ring_base
+            clickable: false
+            border_color: 0x7E57C2
+        - label:
+            id: camera_status
+            align: CENTER
+            styles: sub_text
+            text_align: CENTER
+            bg_color: 0x000000
+            bg_opa: 60%
+            pad_all: 6
+            radius: 6
+            text: "Click to take a picture\nHold to talk"
 
 button:
   - platform: template

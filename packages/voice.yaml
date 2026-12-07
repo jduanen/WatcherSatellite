@@ -153,12 +153,13 @@ binary_sensor:
       - if:
           condition:
             # The wheel button is the select key on these pages (the radar
-            # pages do their own click/hold-to-talk). Checked by page, not
+            # and camera pages do their own click/hold-to-talk). Checked by page, not
             # by flags set in on_load/on_unload: LVGL fires the new page's
             # load before the old page's unload.
             lambda: |-
               return !id(settings_page)->is_showing() && !id(launcher_page)->is_showing() &&
-                     !id(radar_page)->is_showing() && !id(detail_page)->is_showing();
+                     !id(radar_page)->is_showing() && !id(detail_page)->is_showing() &&
+                     !id(camera_page)->is_showing();
           then:
             - if:
                 condition: voice_assistant.is_running

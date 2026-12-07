@@ -93,11 +93,11 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/ui.yaml` | LVGL status pages (idle, listening, thinking, speaking, error) and clock |
 | `packages/settings.yaml` | Settings page (assistant, volume, brightness, screen off, status LED, new chat, power off), wheel as LVGL encoder |
 | `packages/power.yaml` | Battery voltage/level, charging status, power off (HA button and settings item), battery label |
-| `packages/launcher.yaml` | App launcher (Assistant / Aircraft / Settings) and the remembered home app |
+| `packages/launcher.yaml` | App launcher (Assistant / Aircraft / Camera / Settings) and the remembered home app |
 | `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
 | `components/adsb/` | ESPHome external component: parses `aircraft.json`, distances/bearings, draws the radar blips |
-| `packages/camera.yaml` | Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button (Phase 7, in progress) |
-| `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax (>= 4 ms between transfers); still JPEG pictures as an ESPHome camera |
+| `packages/camera.yaml` | Camera app; Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button, **Camera Resolution** select, Assistant 2 pipeline switching (Phase 7, in progress) |
+| `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax (>= 4 ms between transfers); still JPEG pictures as an ESPHome camera, shown in LVGL via the ESP32-S3 ROM JPEG decoder |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup
@@ -326,10 +326,30 @@ automatic power off is not yet verified.
 
 ### Apps
 * long-press the home screen to open the launcher: **Assistant**,
-  **Aircraft** or **Settings** (wheel: turn and press; or tap)
+  **Aircraft**, **Camera** or **Settings** (wheel: turn and press; or tap)
 * the chosen app becomes the home screen, which every other page returns to;
   it is remembered across reboots
 * **Aircraft**: radar of nearby aircraft, see below
+* **Camera**: take pictures and talk to a multimodal assistant, see below
+
+### Camera app
+* click the wheel (or tap the screen) to take a picture; it is shown on
+  screen (cropped to a circle) and becomes HA's **Camera** entity. Hold the
+  wheel to talk; long-press the screen for the launcher.
+* resolution: HA's **Camera Resolution** select (device configuration):
+  416x416 (default) or 640x480; kept across reboots
+* assistant: the Camera app talks to the pipeline chosen in HA's
+  **Assistant 2** select (e.g. one with a multimodal model); the other apps
+  use **Assistant**. HA only picks Assistant 2 by wake word, which this
+  device doesn't use, so while the Camera app is the home app the device
+  sets its **Assistant** select to Assistant 2's pipeline, and puts the
+  previous one back when you pick another app. (Changing Settings ->
+  Assistant while in the Camera app changes it only until you leave.)
+* requires **Allow the device to perform Home Assistant actions** (as for
+  Settings -> Assistant). The select's entity ID must be
+  `select.sensecap_watcher_assistant_2`; otherwise set `assistant2_select`
+  under `substitutions:` in the stub
+* "Take Picture" (HA, diagnostic) also takes a picture
 
 ### Aircraft app
 * data: your ADS-B receiver's `aircraft.json` (readsb / dump1090 / tar1090),
