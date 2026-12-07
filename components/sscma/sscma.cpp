@@ -272,13 +272,17 @@ void SSCMACamera::request_image(camera::CameraRequester requester) {
 }
 
 #ifdef USE_LVGL
-// ROM TJpgDec (JD_FORMAT 0: RGB888 output), converted to RGB565
+// ROM TJpgDec (JD_FORMAT 0: RGB888 output), converted to RGB565 and
+// cropped/resized (nearest pixel) to box x box while decoding, so LVGL draws
+// it 1:1 (its RGB565 scaling needs RGB565A8 support, which isn't compiled in)
 namespace {
 struct DecodeCtx {
   const uint8_t *src;
   size_t len, pos;
   uint16_t *out;
-  int width;
+  int box;         // output size (square)
+  int side;        // source square: the picture's shorter side
+  int x0, y0;      // its top-left corner in the picture (centred crop)
 };
 
 UINT jpeg_in(JDEC *jd, BYTE *buf, UINT n) {
@@ -294,9 +298,12 @@ UINT jpeg_out(JDEC *jd, void *bitmap, JRECT *r) {
   auto *c = static_cast<DecodeCtx *>(jd->device);
   const uint8_t *p = static_cast<const uint8_t *>(bitmap);
   for (int y = r->top; y <= r->bottom; y++) {
-    uint16_t *row = c->out + y * c->width;
-    for (int x = r->left; x <= r->right; x++, p += 3)
-      row[x] = ((p[0] & 0xF8) << 8) | ((p[1] & 0xFC) << 3) | (p[2] >> 3);
+    const int dy = (y - c->y0) * c->box / c->side;
+    for (int x = r->left; x <= r->right; x++, p += 3) {
+      const int dx = (x - c->x0) * c->box / c->side;
+      if (y >= c->y0 && x >= c->x0 && dy < c->box && dx < c->box)
+        c->out[dy * c->box + dx] = ((p[0] & 0xF8) << 8) | ((p[1] & 0xFC) << 3) | (p[2] >> 3);
+    }
   }
   return 1;
 }
@@ -309,15 +316,17 @@ bool SSCMACamera::draw_last(lv_obj_t *parent, int box) {
   auto *work = static_cast<uint8_t *>(heap_caps_malloc(WORK_SIZE, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
   if (work == nullptr)
     return false;
-  DecodeCtx ctx{this->last_->data.data(), this->last_->data.size(), 0, nullptr, 0};
+  DecodeCtx ctx{this->last_->data.data(), this->last_->data.size(), 0, nullptr, box, 0, 0, 0};
   JDEC jd;
   bool ok = jd_prepare(&jd, jpeg_in, work, WORK_SIZE, &ctx) == JDR_OK;
   if (ok) {
     if (this->image_ != nullptr)
       lv_image_cache_drop(&this->dsc_);  // LVGL may cache the old pixels
-    this->pixels_.resize(static_cast<size_t>(jd.width) * jd.height);
+    this->pixels_.assign(static_cast<size_t>(box) * box, 0);
     ctx.out = this->pixels_.data();
-    ctx.width = jd.width;
+    ctx.side = std::min<int>(jd.width, jd.height);
+    ctx.x0 = (jd.width - ctx.side) / 2;
+    ctx.y0 = (jd.height - ctx.side) / 2;
     ok = jd_decomp(&jd, jpeg_out, 0) == JDR_OK;
   }
   heap_caps_free(work);
@@ -328,9 +337,9 @@ bool SSCMACamera::draw_last(lv_obj_t *parent, int box) {
 
   this->dsc_.header.magic = LV_IMAGE_HEADER_MAGIC;
   this->dsc_.header.cf = LV_COLOR_FORMAT_RGB565;
-  this->dsc_.header.w = jd.width;
-  this->dsc_.header.h = jd.height;
-  this->dsc_.header.stride = jd.width * 2;
+  this->dsc_.header.w = box;
+  this->dsc_.header.h = box;
+  this->dsc_.header.stride = box * 2;
   this->dsc_.data_size = this->pixels_.size() * 2;
   this->dsc_.data = reinterpret_cast<const uint8_t *>(this->pixels_.data());
 
@@ -350,8 +359,6 @@ bool SSCMACamera::draw_last(lv_obj_t *parent, int box) {
   lv_obj_set_size(this->frame_, box, box);
   lv_obj_center(this->frame_);
   lv_image_set_src(this->image_, &this->dsc_);
-  // Cover the frame: shorter side = box
-  lv_image_set_scale(this->image_, 256 * box / std::min(jd.width, jd.height) + 1);
   lv_obj_center(this->image_);
   lv_obj_invalidate(this->frame_);
   return true;
