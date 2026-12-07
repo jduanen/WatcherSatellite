@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include <esp_heap_caps.h>
+
 #include "esphome/components/json/json_util.h"
 #include "esphome/core/alloc_helpers.h"
 #include "esphome/core/log.h"
@@ -11,11 +13,33 @@ namespace esphome::sscma {
 
 static const char *const TAG = "sscma";
 
+// SPI transport (as in Seeed's sscma_client_io_spi.c): every request is a
+// 256-byte packet = 4-byte header + up to 250 bytes payload + 0xFF 0xFF.
+static constexpr uint8_t FEATURE_TRANSPORT = 0x10;
+static constexpr uint8_t CMD_READ = 0x01;
+static constexpr uint8_t CMD_WRITE = 0x02;
+static constexpr uint8_t CMD_AVAILABLE = 0x03;
+static constexpr size_t PACKET_SIZE = 256;
+static constexpr size_t MAX_PAYLOAD = 250;
+static constexpr uint16_t MAX_READ = 4095;
+// Gap before each transfer: the Himax needs >= 4 ms to re-arm its SPI
+// receiver (xiaozhi-esp32 uses 10 ms; Seeed's 2 ms is not enough here)
+static constexpr uint32_t WAIT_MS = 10;
+// After a command, also poll without sync this often, for this long
+static constexpr uint32_t POLL_MS = 200;
+static constexpr uint32_t REPLY_WINDOW_MS = 10000;
 static constexpr uint32_t CAPTURE_TIMEOUT_MS = 8000;
 static constexpr size_t MAX_RX = 512 * 1024;
 
 void SSCMACamera::setup() {
+  this->spi_setup();
+  this->chunk_ = static_cast<uint8_t *>(heap_caps_malloc(MAX_READ + 1, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+  if (this->chunk_ == nullptr) {
+    this->mark_failed();
+    return;
+  }
   this->rx_.reserve(MAX_RX);
+  this->sync_pin_->setup();
   this->reset_pin_->setup();
   if (this->power_pin_ != nullptr) {
     this->power_pin_->setup();
@@ -37,6 +61,7 @@ void SSCMACamera::setup() {
 
 void SSCMACamera::dump_config() {
   ESP_LOGCONFIG(TAG, "SSCMA (Himax) camera:");
+  LOG_PIN("  Sync pin: ", this->sync_pin_);
   LOG_PIN("  Reset pin: ", this->reset_pin_);
   LOG_PIN("  Power pin: ", this->power_pin_);
   ESP_LOGCONFIG(TAG, "  Sensor option: %d", this->sensor_option_);
@@ -46,24 +71,76 @@ void SSCMACamera::dump_config() {
 
 void SSCMACamera::send_(const std::string &cmd) {
   ESP_LOGD(TAG, "-> %s", cmd.c_str());
-  this->write_str((cmd + "\r\n").c_str());
+  std::string data = cmd + "\r\n";
+  uint8_t buf[PACKET_SIZE];
+  for (size_t pos = 0; pos < data.size(); pos += MAX_PAYLOAD) {
+    const size_t n = std::min(MAX_PAYLOAD, data.size() - pos);
+    memset(buf, 0, sizeof(buf));
+    buf[0] = FEATURE_TRANSPORT;
+    buf[1] = CMD_WRITE;
+    buf[2] = n >> 8;
+    buf[3] = n & 0xFF;
+    memcpy(buf + 4, data.data() + pos, n);
+    buf[4 + n] = 0xFF;
+    buf[5 + n] = 0xFF;
+    delay(WAIT_MS);
+    this->enable();
+    this->write_array(buf, PACKET_SIZE);
+    this->disable();
+  }
+  this->reply_until_ = millis() + REPLY_WINDOW_MS;
 }
 
+uint16_t SSCMACamera::available_() {
+  uint8_t buf[PACKET_SIZE] = {FEATURE_TRANSPORT, CMD_AVAILABLE, 0x00, 0x00, 0xFF, 0xFF};
+  delay(WAIT_MS);
+  this->enable();
+  this->write_array(buf, PACKET_SIZE);
+  this->disable();
+  delay(WAIT_MS);
+  uint8_t len[2] = {0, 0};
+  this->enable();
+  this->read_array(len, 2);
+  this->disable();
+  const uint16_t n = (len[0] << 8) | len[1];
+  return n == 0xFFFF ? 0 : n;
+}
+
+void SSCMACamera::read_(uint8_t *dst, uint16_t len) {
+  uint8_t buf[PACKET_SIZE] = {FEATURE_TRANSPORT, CMD_READ, static_cast<uint8_t>(len >> 8),
+                              static_cast<uint8_t>(len & 0xFF), 0xFF, 0xFF};
+  delay(WAIT_MS);
+  this->enable();
+  this->write_array(buf, PACKET_SIZE);
+  this->disable();
+  delay(WAIT_MS);
+  this->enable();
+  this->read_array(dst, len);
+  this->disable();
+}
+
+// Read when the chip raises sync; for a while after a command, also poll
+// every POLL_MS in case sync isn't seen
 void SSCMACamera::loop() {
-  size_t n = this->available();
-  if (n == 0)
+  if (!this->ready_)
     return;
-  uint8_t buf[256];
+  const uint32_t now = millis();
+  bool poll = this->sync_pin_->digital_read();
+  if (!poll && static_cast<int32_t>(this->reply_until_ - now) > 0 && now - this->last_poll_ >= POLL_MS)
+    poll = true;
+  if (!poll)
+    return;
+  this->last_poll_ = now;
+  uint16_t n = this->available_();
   while (n > 0) {
-    const size_t chunk = std::min(n, sizeof(buf));
-    if (!this->read_array(buf, chunk))
-      break;
+    const uint16_t chunk = std::min(n, MAX_READ);
+    this->read_(this->chunk_, chunk);
     if (this->rx_.size() + chunk > MAX_RX) {
       ESP_LOGW(TAG, "Receive buffer overflow, dropping %u bytes", (unsigned) this->rx_.size());
       this->rx_.clear();
     }
-    this->rx_.insert(this->rx_.end(), buf, buf + chunk);
-    n = this->available();
+    this->rx_.insert(this->rx_.end(), this->chunk_, this->chunk_ + chunk);
+    n -= chunk;
   }
   this->process_rx_();
 }
@@ -88,7 +165,9 @@ void SSCMACamera::process_rx_() {
   if (start == rx.end() && !rx.empty() && rx.back() == '\r')
     start = rx.end() - 1;
   if (start != rx.begin()) {
-    ESP_LOGV(TAG, "Skipping %u bytes outside a reply", (unsigned) (start - rx.begin()));
+    const size_t n = start - rx.begin();
+    ESP_LOGD(TAG, "Skipping %u bytes outside a reply: %s", (unsigned) n,
+             format_hex_pretty(reinterpret_cast<const uint8_t *>(rx.data()), std::min<size_t>(n, 16)).c_str());
     rx.erase(rx.begin(), start);
   }
 }

@@ -70,7 +70,7 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | LCD QSPI | CLK GPIO7, D0-D3 GPIO9/1/14/13, CS GPIO45, backlight GPIO8 |
 | Wheel | A GPIO41, B GPIO42, button = expander pin 3 |
 | RGB LED | GPIO40 |
-| Himax AI chip | UART1 TX GPIO17, RX GPIO18, 921600 baud (also on the USB port's second serial interface); reset = expander pin 7. Its SPI2 link (CLK GPIO4, MOSI GPIO5, MISO GPIO6, CS GPIO21, sync = expander pin 6) did not answer with the factory Himax firmware |
+| Himax AI chip | SPI2: CLK GPIO4, MOSI GPIO5, MISO GPIO6, CS GPIO21 (SD card CS GPIO46 on the same bus, held high); sync = expander pin 6, reset = 7, power = 11. Its console/AT UART is the USB port's second serial interface (921600 baud); GPIO17/18 did not reach it |
 | I2S | MCLK 10, BCLK 11, LRCLK 12, DIN (mic) 15, DOUT (spk) 16 |
 | Codecs | ES8311 @ 0x18 (7-bit), ES7243E @ 0x14 |
 | Expander outputs | 8 SD power, 9 LCD power, 10 system power, 11 Himax power, 12 speaker amp, 14 Grove power, 15 battery ADC enable |
@@ -96,8 +96,8 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/launcher.yaml` | App launcher (Assistant / Aircraft / Settings) and the remembered home app |
 | `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
 | `components/adsb/` | ESPHome external component: parses `aircraft.json`, distances/bearings, draws the radar blips |
-| `packages/camera.yaml` | Himax AI chip + camera on UART1 (GPIO17/18, 921600 baud): power/reset pins, HA **Camera** entity, **Take Picture** button (Phase 7, in progress) |
-| `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over UART to the Himax (its SPI link did not answer with the factory firmware); still JPEG pictures as an ESPHome camera |
+| `packages/camera.yaml` | Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button (Phase 7, in progress) |
+| `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax (>= 4 ms between transfers); still JPEG pictures as an ESPHome camera |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup

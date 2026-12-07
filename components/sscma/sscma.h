@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "esphome/components/camera/camera.h"
-#include "esphome/components/uart/uart.h"
+#include "esphome/components/spi/spi.h"
 #include "esphome/core/automation.h"
 #include "esphome/core/component.h"
 #include "esphome/core/hal.h"
@@ -48,8 +48,11 @@ class SSCMAImageReader : public camera::CameraImageReader {
   size_t offset_{0};
 };
 
-class SSCMACamera : public camera::Camera, public uart::UARTDevice {
+class SSCMACamera : public camera::Camera,
+                    public spi::SPIDevice<spi::BIT_ORDER_MSB_FIRST, spi::CLOCK_POLARITY_LOW, spi::CLOCK_PHASE_LEADING,
+                                          spi::DATA_RATE_10MHZ> {
  public:
+  void set_sync_pin(GPIOPin *pin) { this->sync_pin_ = pin; }
   void set_reset_pin(GPIOPin *pin) { this->reset_pin_ = pin; }
   void set_power_pin(GPIOPin *pin) { this->power_pin_ = pin; }
   void set_sensor_option(int opt) { this->sensor_option_ = opt; }
@@ -78,11 +81,14 @@ class SSCMACamera : public camera::Camera, public uart::UARTDevice {
 
  protected:
   void send_(const std::string &cmd);
+  uint16_t available_();
+  void read_(uint8_t *dst, uint16_t len);
   void process_rx_();
   void handle_reply_(const char *frame, size_t len);
   void publish_(uint8_t requesters);
   void fail_capture_(const char *why);
 
+  GPIOPin *sync_pin_{nullptr};
   GPIOPin *reset_pin_{nullptr};
   GPIOPin *power_pin_{nullptr};
   int sensor_option_{1};
@@ -91,6 +97,9 @@ class SSCMACamera : public camera::Camera, public uart::UARTDevice {
   bool capturing_{false};
   uint8_t pending_requesters_{0};
   std::vector<char, RAMAllocator<char>> rx_;  // in PSRAM: a picture reply is tens of kB
+  uint8_t *chunk_{nullptr};  // DMA-capable receive buffer
+  uint32_t reply_until_{0};  // poll without sync until then
+  uint32_t last_poll_{0};
   std::string chip_id_, chip_version_;  // from AT+ID? / AT+VER?, for dump_config
   std::shared_ptr<Jpeg> last_;
   std::vector<camera::CameraListener *> listeners_;
