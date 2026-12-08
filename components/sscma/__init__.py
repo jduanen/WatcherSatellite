@@ -71,6 +71,7 @@ FINAL_VALIDATE_SCHEMA = _enable_lvgl_image
 
 
 async def to_code(config):
+    cg.add_define("USE_CAMERA")  # the API lists the camera and serves its pictures
     var = cg.new_Pvariable(config[CONF_ID])
     await setup_entity(var, config, "camera")
     await cg.register_component(var, config)

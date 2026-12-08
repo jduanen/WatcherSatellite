@@ -343,12 +343,11 @@ descriptions are not yet verified.
   launcher.
 * description: HA's `ai_task.generate_data` with the picture attached
   (`ai_task_entity`, default `ai_task.ollama_multi_modal_ai_task`: an AI
-  Task using a vision model), spoken with `assist_satellite.announce` on
-  this device (`satellite_entity`, default
-  `assist_satellite.sensecap_watcher_assist_satellite`; uses the current
-  pipeline's TTS). The picture is read from `camera_entity` (default
-  `camera.sensecap_watcher_camera`). Override any of these under
-  `substitutions:` in the stub. Gives up after 90 s.
+  Task using a vision model; override under `substitutions:` in the stub),
+  spoken with `assist_satellite.announce` on this device (uses the current
+  pipeline's TTS). The device's own camera and assist satellite entities
+  are found in HA from its assistant select (`assistant_select`), so their
+  names don't matter. Gives up after 90 s.
 * detail: HA's **Description Detail** select or Settings -> **Description**
   (the same setting): Brief (one sentence), Normal (two or three) or
   Detailed (under 120 words); kept across reboots

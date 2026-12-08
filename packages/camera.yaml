@@ -23,11 +23,10 @@
 substitutions:
   # HA entity ID of this device's second pipeline select (Camera app)
   assistant2_select: select.sensecap_watcher_assistant_2
-  # HA entity IDs used to describe pictures: an AI Task with a vision model,
-  # this device's camera, and its assist satellite (speaks the description)
+  # HA entity ID of the AI Task (vision model) that describes pictures.
+  # This device's camera and assist satellite entities are looked up in HA
+  # from its assistant select (settings.yaml), whatever HA named them.
   ai_task_entity: ai_task.ollama_multi_modal_ai_task
-  camera_entity: camera.sensecap_watcher_camera
-  satellite_entity: assist_satellite.sensecap_watcher_assist_satellite
 
 external_components:
   - source: ${adsb_source}
@@ -185,7 +184,10 @@ script:
               return std::string(detail[i < 3 ? i : 1]) +
                      " Answer in plain sentences without lists or formatting; it will be read aloud.";
           data_template:
-            attachments: "{{ [{'media_content_id': 'media-source://camera/${camera_entity}', 'media_content_type': 'image/jpeg'}] }}"
+            attachments: >-
+              {{ [{'media_content_id': 'media-source://camera/' ~
+                   (device_entities(device_id('${assistant_select}')) | select('match', 'camera[.]') | first),
+                   'media_content_type': 'image/jpeg'}] }}
           capture_response: true
           response_template: "{{ response.data }}"
           on_success:
@@ -197,8 +199,10 @@ script:
             - homeassistant.action:
                 action: assist_satellite.announce
                 data:
-                  entity_id: ${satellite_entity}
                   preannounce: "false"
+                data_template:
+                  entity_id: >-
+                    {{ device_entities(device_id('${assistant_select}')) | select('match', 'assist_satellite[.]') | first }}
                   message: !lambda return response["response"].as<std::string>();
           on_error:
             - script.stop: camera_describe_timeout
