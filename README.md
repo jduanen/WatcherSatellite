@@ -148,7 +148,7 @@ are in `screenshots/`.
 The top-level display page for this device provides a menu containing all
 of the available apps and the Settings page.
 
-![Apps Launcher](./snapshots/launcher.gif)
+![Apps Launcher](./screenshots/launcher.gif)
 
 * long-press the home screen to open the launcher: **Assistant**,
   **Camera**, **Aircraft** or **Settings** (wheel: turn and press; or tap)
@@ -220,8 +220,8 @@ takes a snapshot with the device's camera and sends that as a query to the
 defined multi-modal model. In response, the device prints a description of
 the given image, as well as generating speech output.
 
-![Example Camera Picture](./snapshots/camera_picture.gif)
-![Description of Example Camera Picture](./snapshots/camera_description.gif)
+![Example Camera Picture](./screenshots/camera_picture.gif)
+![Description of Example Camera Picture](./screenshots/camera_description.gif)
 
 * click the wheel (or tap the screen) to take a picture; it is shown on
   screen (cropped to a circle) and becomes HA's **Camera** entity. Then it
@@ -261,8 +261,8 @@ In addition to the Apps that interact with an LLM, this device includes an
 App that shows the current state of the local airspace as given by a local
 ADS-B receiver.
 
-![Aircraft Situation Display](./snapshots/aircraft_radar.gif)
-![Information for Selected Aircraft](./snapshots/aircraft_radar.gif)
+![Aircraft Situation Display](./screenshots/aircraft_radar.gif)
+![Information for Selected Aircraft](./screenshots/aircraft_radar.gif)
 
 * data: your ADS-B receiver's `aircraft.json` (readsb / dump1090 / tar1090),
   set as `adsb_url` in the stub's `substitutions:`; polled every 5 s while the
@@ -297,8 +297,8 @@ ADS-B receiver.
 The final item on the top page's App list is the Settings App which allows
 options for all of the apps to be selected.
 
-![Example Settings Screen](./snapshots/settings.gif)
-![All of the Settings Options](./snapshots/settings_full.gif)
+![Example Settings Screen](./screenshots/settings.gif)
+![All of the Settings Options](./screenshots/settings_full.gif)
 
 * open from the launcher; "Done" returns to the home screen
 * turn the wheel to move between items; press to select. On a slider or the
