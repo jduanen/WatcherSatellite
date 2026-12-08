@@ -96,7 +96,7 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/launcher.yaml` | App launcher (Assistant / Aircraft / Camera / Settings) and the remembered home app |
 | `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
 | `components/adsb/` | ESPHome external component: parses `aircraft.json`, distances/bearings, draws the radar blips |
-| `packages/camera.yaml` | Camera app; Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button, **Camera Resolution** select, Assistant 2 pipeline switching (Phase 7, in progress) |
+| `packages/camera.yaml` | Camera app; Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button, **Camera Resolution** select, Assistant 2 pipeline switching (Phase 7A) |
 | `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax (>= 4 ms between transfers); each picture takes two frames and drops the first, which the chip buffered after the previous request; still JPEG pictures as an ESPHome camera, shown in LVGL via the ESP32-S3 ROM JPEG decoder |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
@@ -279,7 +279,7 @@ This is a hardware-only task and shouldn't require any changes (or even awarenes
 ## Status
 
 Built in phases (board → audio → push-to-talk LLM chat → status display →
-settings UI → apps). Phases 1-5 and 6A work on the device: hold-to-talk or
+settings UI → apps). Phases 1-5, 6A and 7A work on the device: hold-to-talk or
 tap-to-talk gets a clean spoken reply from the Ollama pipeline, chat context
 carries over between questions, the status LED and screen follow each stage,
 and the settings page (assistant, volume, brightness, radar range, status
@@ -288,10 +288,10 @@ launcher switches between the Assistant and the Aircraft tracker (radar,
 aircraft selection, details with adsbdb lookups). Battery level, charging
 status, power off, power on, the low-battery warning, automatic power off
 at 5% and the screen-off timeout also work, and a double-click leaves any
-app for the launcher. Phase 7 (camera) in progress: the
-Camera app takes pictures at 416x416 or 640x480 and shows them on screen
-and in HA, talks to the Assistant 2 pipeline, and speaks a description
-of each picture from the AI Task; the detail levels are not yet verified.
+app for the launcher. Phase 7A (camera) works: the Camera app takes
+pictures at 416x416 or 640x480 and shows them on screen and in HA, talks to
+the Assistant 2 pipeline, and speaks a description of each picture from the
+AI Task, at the detail level chosen in HA or Settings.
 
 ### Using push-to-talk
 * hold the wheel button, speak, release
