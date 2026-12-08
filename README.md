@@ -286,8 +286,9 @@ and the settings page (assistant, volume, brightness, radar range, status
 LED, new chat, reboot, power off) works with the wheel and touch. The app
 launcher switches between the Assistant and the Aircraft tracker (radar,
 aircraft selection, details with adsbdb lookups). Battery level, charging
-status, power off, power on and the low-battery warning also work;
-automatic power off is not yet verified. Phase 7 (camera) in progress: the
+status, power off, power on, the low-battery warning, automatic power off
+at 5% and the screen-off timeout also work, and a double-click leaves any
+app for the launcher. Phase 7 (camera) in progress: the
 Camera app takes pictures at 416x416 or 640x480 and shows them on screen
 and in HA, talks to the Assistant 2 pipeline, and speaks a description
 of each picture from the AI Task; the detail levels are not yet verified.
