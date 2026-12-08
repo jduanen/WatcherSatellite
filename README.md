@@ -34,111 +34,6 @@ integration), with a wheel/touch UI.
       - set speaker volume output volume
   - additional Top-Level Functions are TBD (with Aircraft Tracker as the first one)
 
-## Seeedstudio SenseCAP Watcher Hardware Overview
-
-* ESP32-S3, 32MB Flash, 8MB PSRAM
-* Camera OV5647, 120deg FOV, fixed focus at 3m, connected to Himax NPU
-* Mic connected to ES7243E ADC
-  - I2C Address 0x14 (not default 0x10)
-  - on the Right I2S channel
-* Speaker connected to ES83211 DAC with 1W amplifier
-  - on the Left I2S channel
-  - must turn on expander pin 12 to power amp
-* 1.45" 412x412 round touch display
-* rotary wheel with push button
-* WS2812 RGB status LED
-* 400mAh Li-ion battery
-* Grove I2C connector
-* WiFi bgn, 2.4GHz
-* BTLE 5
-* reset button
-* USB-C
-  - back: power input only
-  - bottom: power, i/o, and programming
-* uSD slot
-* Himax HX6538 NPU with 16MB Flash
-  - connected to camera
-* comes with mounting HW that attaches to the case
-
-### Hardware pin map
-
-From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher`.
-
-| Function | Pin |
-|---|---|
-| Main I2C (expander, codecs, RTC) | SDA GPIO47, SCL GPIO48 |
-| Touch I2C | SDA GPIO39, SCL GPIO38 |
-| IO expander | PCA9535 (TCA9555-compatible) @ 0x21, INT GPIO2 |
-| LCD QSPI | CLK GPIO7, D0-D3 GPIO9/1/14/13, CS GPIO45, backlight GPIO8 |
-| Wheel | A GPIO41, B GPIO42, button = expander pin 3 |
-| RGB LED | GPIO40 |
-| Himax AI chip | SPI2: CLK GPIO4, MOSI GPIO5, MISO GPIO6, CS GPIO21 (SD card CS GPIO46 on the same bus, held high); sync = expander pin 6, reset = 7, power = 11. Its console/AT UART is the USB port's second serial interface (921600 baud); GPIO17/18 did not reach it |
-| I2S | MCLK 10, BCLK 11, LRCLK 12, DIN (mic) 15, DOUT (spk) 16 |
-| Codecs | ES8311 @ 0x18 (7-bit), ES7243E @ 0x14 |
-| Expander outputs | 8 SD power, 9 LCD power, 10 system power, 11 Himax power, 12 speaker amp, 14 Grove power, 15 battery ADC enable |
-| Expander inputs | 0 charging, 1 standby, 2 VBUS present, 3 wheel button, 4 SD detect, 5 touch INT |
-| Battery ADC | GPIO3 (divider 62k/20k), enabled by expander pin 15 |
-
-## Directory Layout
-
-| Path | Purpose |
-|---|---|
-| `stub/sensecap-watcher.yaml` | Config to paste into HA's ESPHome Device Builder; pulls `packages/` from this git repo |
-| `dev.yaml` | Same as the stub but includes `packages/` from the local checkout (local validate/flash) |
-| `packages/watcher.yaml` | Includes all the packages below; the only file the stub and `dev.yaml` reference |
-| `packages/board.yaml` | ESP32-S3, PSRAM, I2C/SPI buses, IO expander, power rails, backlight |
-| `packages/display.yaml` | Round QSPI display, SPD2010 touch, LVGL |
-| `packages/input.yaml` | Rotary wheel (`wheel` sensor) and wheel button (`wheel_button`) |
-| `packages/led.yaml` | WS2812 status LED (`status_led`), "Status LED Indicator" enable switch, `led_show` script |
-| `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power, "Media Player" (`va_media`) that plays replies and owns the volume |
-| `packages/voice.yaml` | Push-to-talk `voice_assistant` (`va`), `va_talk`/`va_cancel` scripts, 5 min conversation timeout; drives LED and UI pages |
-| `packages/ui.yaml` | LVGL status pages (idle, listening, thinking, speaking, error) and clock |
-| `packages/settings.yaml` | Settings page (assistant, volume, brightness, screen off, status LED, new chat, power off), wheel as LVGL encoder |
-| `packages/power.yaml` | Battery voltage/level, charging status, power off (HA button and settings item), battery label |
-| `packages/launcher.yaml` | App launcher (Assistant / Camera / Aircraft / Settings) and the remembered home app |
-| `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
-| `components/adsb/` | ESPHome external component: parses `aircraft.json`, distances/bearings, draws the radar blips |
-| `packages/camera.yaml` | Camera app; Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button, **Camera Resolution** select, Assistant 2 pipeline switching (Phase 7A) |
-| `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax (>= 4 ms between transfers); each picture takes two frames and drops the first, which the chip buffered after the previous request; still JPEG pictures as an ESPHome camera, shown in LVGL via the ESP32-S3 ROM JPEG decoder |
-| `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
-| `snapshot.yaml` | `dev.yaml` plus the screenshot sequence: dumps every display page over USB |
-| `tools/snapshot/` | Screenshot tooling: `lvsnap` external component, page sequence, capture (`recv.py`) and GIF (`togif.py`) scripts; see its README |
-| `screenshots/` | GIF screenshots of the display pages, made with `tools/snapshot` |
-
-## Setup
-
-### In Home Assistant (ESPHome Device Builder)
-
-1. make sure the Device Builder's `secrets.yaml` defines `api_encryption_key`,
-   `ota_password`, `wifi_ssid`, `wifi_password`
-2. create a new device and replace its YAML with `stub/sensecap-watcher.yaml`
-  * the repo must be reachable by HA (public, or add credentials to the
-   package `url`)
-3. first install: connect the **bottom** USB-C port and use "Plug into this
-   computer"
-  * after that, updates go over the air
-
-* N.B. the stub uses `refresh: 0s`, so every validate/compile re-pulls the
-   packages from git; a larger value (e.g. `1d`) caches the clone, and new
-   commits won't be seen until it expires
-* N.B. after an update that first adds `voice_assistant`, reload the device in
-   HA (Settings → Devices & services → ESPHome → device → ⋮ → Reload);
-   until then HA doesn't serve voice requests and `voice_assistant.start` does nothing
-
-### Local (optional)
-```bash
-python3 -m venv venv
-./venv/bin/pip install esphome
-cp secrets.yaml.example secrets.yaml   # then fill in real values
-./venv/bin/esphome config dev.yaml     # validate
-./venv/bin/esphome run dev.yaml        # compile + flash (USB or OTA)
-```
-
-### Screenshots (optional)
-`snapshot.yaml` builds firmware that renders every display page and sends
-it over the USB log; `tools/snapshot/README.md` has the steps. The results
-are in `screenshots/`.
-
 ## Operation
 
 **TODO:** image of device goes here
@@ -221,7 +116,7 @@ defined multi-modal model. In response, the device prints a description of
 the given image, as well as generating speech output.
 
 ![Example Camera Picture](./screenshots/camera_picture.gif)
-![Description of Example Camera Picture](./screenshots/camera_description.gif)
+![Description of Example Camera Picture](./screenshots/camera_detail.gif)
 
 * click the wheel (or tap the screen) to take a picture; it is shown on
   screen (cropped to a circle) and becomes HA's **Camera** entity. Then it
@@ -355,6 +250,111 @@ options for all of the apps to be selected.
     flat (a flat battery can't power the device on; plug in USB to recover)
   - levels are `battery_warn_level` / `battery_off_level` substitutions in
     `packages/power.yaml`; override them in the stub's `substitutions:`
+
+## Seeedstudio SenseCAP Watcher Hardware Overview
+
+* ESP32-S3, 32MB Flash, 8MB PSRAM
+* Camera OV5647, 120deg FOV, fixed focus at 3m, connected to Himax NPU
+* Mic connected to ES7243E ADC
+  - I2C Address 0x14 (not default 0x10)
+  - on the Right I2S channel
+* Speaker connected to ES83211 DAC with 1W amplifier
+  - on the Left I2S channel
+  - must turn on expander pin 12 to power amp
+* 1.45" 412x412 round touch display
+* rotary wheel with push button
+* WS2812 RGB status LED
+* 400mAh Li-ion battery
+* Grove I2C connector
+* WiFi bgn, 2.4GHz
+* BTLE 5
+* reset button
+* USB-C
+  - back: power input only
+  - bottom: power, i/o, and programming
+* uSD slot
+* Himax HX6538 NPU with 16MB Flash
+  - connected to camera
+* comes with mounting HW that attaches to the case
+
+### Hardware pin map
+
+From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher`.
+
+| Function | Pin |
+|---|---|
+| Main I2C (expander, codecs, RTC) | SDA GPIO47, SCL GPIO48 |
+| Touch I2C | SDA GPIO39, SCL GPIO38 |
+| IO expander | PCA9535 (TCA9555-compatible) @ 0x21, INT GPIO2 |
+| LCD QSPI | CLK GPIO7, D0-D3 GPIO9/1/14/13, CS GPIO45, backlight GPIO8 |
+| Wheel | A GPIO41, B GPIO42, button = expander pin 3 |
+| RGB LED | GPIO40 |
+| Himax AI chip | SPI2: CLK GPIO4, MOSI GPIO5, MISO GPIO6, CS GPIO21 (SD card CS GPIO46 on the same bus, held high); sync = expander pin 6, reset = 7, power = 11. Its console/AT UART is the USB port's second serial interface (921600 baud); GPIO17/18 did not reach it |
+| I2S | MCLK 10, BCLK 11, LRCLK 12, DIN (mic) 15, DOUT (spk) 16 |
+| Codecs | ES8311 @ 0x18 (7-bit), ES7243E @ 0x14 |
+| Expander outputs | 8 SD power, 9 LCD power, 10 system power, 11 Himax power, 12 speaker amp, 14 Grove power, 15 battery ADC enable |
+| Expander inputs | 0 charging, 1 standby, 2 VBUS present, 3 wheel button, 4 SD detect, 5 touch INT |
+| Battery ADC | GPIO3 (divider 62k/20k), enabled by expander pin 15 |
+
+## Directory Layout
+
+| Path | Purpose |
+|---|---|
+| `stub/sensecap-watcher.yaml` | Config to paste into HA's ESPHome Device Builder; pulls `packages/` from this git repo |
+| `dev.yaml` | Same as the stub but includes `packages/` from the local checkout (local validate/flash) |
+| `packages/watcher.yaml` | Includes all the packages below; the only file the stub and `dev.yaml` reference |
+| `packages/board.yaml` | ESP32-S3, PSRAM, I2C/SPI buses, IO expander, power rails, backlight |
+| `packages/display.yaml` | Round QSPI display, SPD2010 touch, LVGL |
+| `packages/input.yaml` | Rotary wheel (`wheel` sensor) and wheel button (`wheel_button`) |
+| `packages/led.yaml` | WS2812 status LED (`status_led`), "Status LED Indicator" enable switch, `led_show` script |
+| `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power, "Media Player" (`va_media`) that plays replies and owns the volume |
+| `packages/voice.yaml` | Push-to-talk `voice_assistant` (`va`), `va_talk`/`va_cancel` scripts, 5 min conversation timeout; drives LED and UI pages |
+| `packages/ui.yaml` | LVGL status pages (idle, listening, thinking, speaking, error) and clock |
+| `packages/settings.yaml` | Settings page (assistant, volume, brightness, screen off, status LED, new chat, power off), wheel as LVGL encoder |
+| `packages/power.yaml` | Battery voltage/level, charging status, power off (HA button and settings item), battery label |
+| `packages/launcher.yaml` | App launcher (Assistant / Camera / Aircraft / Settings) and the remembered home app |
+| `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
+| `components/adsb/` | ESPHome external component: parses `aircraft.json`, distances/bearings, draws the radar blips |
+| `packages/camera.yaml` | Camera app; Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button, **Camera Resolution** select, Assistant 2 pipeline switching (Phase 7A) |
+| `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax (>= 4 ms between transfers); each picture takes two frames and drops the first, which the chip buffered after the previous request; still JPEG pictures as an ESPHome camera, shown in LVGL via the ESP32-S3 ROM JPEG decoder |
+| `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
+| `snapshot.yaml` | `dev.yaml` plus the screenshot sequence: dumps every display page over USB |
+| `tools/snapshot/` | Screenshot tooling: `lvsnap` external component, page sequence, capture (`recv.py`) and GIF (`togif.py`) scripts; see its README |
+| `screenshots/` | GIF screenshots of the display pages, made with `tools/snapshot` |
+
+## Setup
+
+### In Home Assistant (ESPHome Device Builder)
+
+1. make sure the Device Builder's `secrets.yaml` defines `api_encryption_key`,
+   `ota_password`, `wifi_ssid`, `wifi_password`
+2. create a new device and replace its YAML with `stub/sensecap-watcher.yaml`
+  * the repo must be reachable by HA (public, or add credentials to the
+   package `url`)
+3. first install: connect the **bottom** USB-C port and use "Plug into this
+   computer"
+  * after that, updates go over the air
+
+* N.B. the stub uses `refresh: 0s`, so every validate/compile re-pulls the
+   packages from git; a larger value (e.g. `1d`) caches the clone, and new
+   commits won't be seen until it expires
+* N.B. after an update that first adds `voice_assistant`, reload the device in
+   HA (Settings → Devices & services → ESPHome → device → ⋮ → Reload);
+   until then HA doesn't serve voice requests and `voice_assistant.start` does nothing
+
+### Local (optional)
+```bash
+python3 -m venv venv
+./venv/bin/pip install esphome
+cp secrets.yaml.example secrets.yaml   # then fill in real values
+./venv/bin/esphome config dev.yaml     # validate
+./venv/bin/esphome run dev.yaml        # compile + flash (USB or OTA)
+```
+
+### Screenshots (optional)
+`snapshot.yaml` builds firmware that renders every display page and sends
+it over the USB log; `tools/snapshot/README.md` has the steps. The results
+are in `screenshots/`.
 
 ## Development Process
 

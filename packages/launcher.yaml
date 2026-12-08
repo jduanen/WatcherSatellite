@@ -110,6 +110,8 @@ lvgl:
       sensor: wheel
   pages:
     - id: launcher_page
+      # Focusing a button also scrolled the page itself, shifting it off centre
+      scrollable: false
       on_load:
         - globals.set: {id: in_launcher, value: "true"}
         - lambda: |-
