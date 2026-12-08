@@ -5,7 +5,7 @@ ESPHome firmware that turns a SeeedStudio SenseCAP Watcher into a push-to-talk
 Home Assistant voice satellite (chatting with an LLM via HA's Ollama
 integration), with a wheel/touch UI.
 
-**TODO:** image of ???? here
+![SeeedStudio SenseCAP Watcher](./assets/SeeedStudioSenseCapWatcher.png)
 
 ## Operation
 
