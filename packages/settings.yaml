@@ -218,6 +218,9 @@ lvgl:
       sensor: wheel
   pages:
     - id: settings_page
+      # Only settings_list scrolls: focusing a widget (scroll_on_focus) also
+      # scrolled the page itself, shifting everything up 32 px
+      scrollable: false
       on_load:
         - lvgl.slider.update:
             id: volume_slider

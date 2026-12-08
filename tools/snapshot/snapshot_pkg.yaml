@@ -1,8 +1,11 @@
-# Screenshot sequence for snapshot.yaml (see tools/snapshot/README.md).
-# 35 s after boot, shows each page in turn and dumps it (and the top layer:
-# clock and battery) over the log; tools/snapshot/recv.py captures the dumps.
-# Assistant pages get sample texts; the camera takes a real picture and the
-# AI Task describes it (needs HA); aircraft data is live.
+# Screenshot buttons for snapshot.yaml (see tools/snapshot/README.md).
+# Each dump (a page and the top layer: clock and battery) goes over the log;
+# tools/snapshot/recv.py captures them.
+#   Screenshot All Pages: shows each page in turn and dumps it. Assistant
+#     pages get sample texts; the camera takes a real picture and the AI
+#     Task describes it; aircraft data is live.
+#   Screenshot Current Page: dumps what is on the display now, named after
+#     its page.
 
 external_components:
   - source: tools/snapshot/components
@@ -10,15 +13,34 @@ external_components:
 
 lvsnap:
 
-esphome:
-  on_boot:
-    - priority: -100
-      then:
-        - delay: 35s
-        - script.execute: snap_all
+button:
+  - platform: template
+    name: Screenshot All Pages
+    entity_category: diagnostic
+    on_press:
+      - script.execute: snap_all
+  - platform: template
+    name: Screenshot Current Page
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          lv_obj_t *scr = lv_screen_active();
+          const struct { lv_obj_t *obj; const char *name; } pages[] = {
+              {id(launcher_page)->obj, "launcher"},         {id(idle_page)->obj, "assistant_ready"},
+              {id(listening_page)->obj, "assistant_listening"}, {id(thinking_page)->obj, "assistant_thinking"},
+              {id(speaking_page)->obj, "assistant_speaking"}, {id(error_page)->obj, "assistant_error"},
+              {id(radar_page)->obj, "aircraft_radar"},      {id(detail_page)->obj, "aircraft_detail"},
+              {id(camera_page)->obj, "camera_picture"},     {id(settings_page)->obj, "settings"},
+              {id(power_page)->obj, "power_notice"},
+          };
+          const char *name = "page";
+          for (auto &p : pages)
+            if (p.obj == scr) name = p.name;
+          lvsnap::page(scr, name);
 
 script:
   - id: snap_all
+    mode: single
     then:
       - logger.log: "SNAPS START"
       - lvgl.page.show: launcher_page

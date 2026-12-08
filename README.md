@@ -143,12 +143,12 @@ are in `screenshots/`.
 
 **TODO:** image of device goes here
 
-### Apps
+### App Launcher
 
 The top-level display page for this device provides a menu containing all
 of the available apps and the Settings page.
 
-**TODO:** image of the top-level page here
+![Apps Launcher](./snapshots/launcher.gif)
 
 * long-press the home screen to open the launcher: **Assistant**,
   **Camera**, **Aircraft** or **Settings** (wheel: turn and press; or tap)
@@ -173,7 +173,11 @@ This device doesn't use a wake-word, but rather, a tap on the touchscreen
 or a (single) click of the scroll wheel is used to signal the start of a
 (speech-based) query to be issued to the currently selected LLM.
 
-**TODO:** image of the assistant page here
+![Assist Ready](./screenshots/assitant_ready.gif)
+![Assist Listening](./screenshots/assitant_listening.gif)
+![Assist Thinking](./screenshots/assitant_thinking.gif)
+![Assist Text Description](./screenshots/assitant_description.gif)
+![Assist Speaking](./screenshots/assitant_speaking.gif)
 
 * hold the wheel button, speak, release
   - release mutes the mic; HA's speech detection then ends the request
@@ -216,7 +220,8 @@ takes a snapshot with the device's camera and sends that as a query to the
 defined multi-modal model. In response, the device prints a description of
 the given image, as well as generating speech output.
 
-**TODO:** image of the camera page here
+![Example Camera Picture](./snapshots/camera_picture.gif)
+![Description of Example Camera Picture](./snapshots/camera_description.gif)
 
 * click the wheel (or tap the screen) to take a picture; it is shown on
   screen (cropped to a circle) and becomes HA's **Camera** entity. Then it
@@ -251,6 +256,14 @@ the given image, as well as generating speech output.
 * "Take Picture" (HA, diagnostic) also takes a picture
 
 ### Aircraft app
+
+In addition to the Apps that interact with an LLM, this device includes an
+App that shows the current state of the local airspace as given by a local
+ADS-B receiver.
+
+![Aircraft Situation Display](./snapshots/aircraft_radar.gif)
+![Information for Selected Aircraft](./snapshots/aircraft_radar.gif)
+
 * data: your ADS-B receiver's `aircraft.json` (readsb / dump1090 / tar1090),
   set as `adsb_url` in the stub's `substitutions:`; polled every 5 s while the
   radar is showing and the assistant is idle
@@ -280,6 +293,13 @@ the given image, as well as generating speech output.
   uses the local copy
 
 ### Settings
+
+The final item on the top page's App list is the Settings App which allows
+options for all of the apps to be selected.
+
+![Example Settings Screen](./snapshots/settings.gif)
+![All of the Settings Options](./snapshots/settings_full.gif)
+
 * open from the launcher; "Done" returns to the home screen
 * turn the wheel to move between items; press to select. On a slider or the
   assistant list, press to start editing, turn to change, press to finish.
@@ -314,6 +334,11 @@ the given image, as well as generating speech output.
     in the stub
 
 ### Battery and power
+
+**TBD**
+
+![Low Battery Page](./screenshots/power_notice.gif)
+
 * battery level (and a charge symbol while charging) shows at the bottom of
   the screen; HA gets **Battery Level**, **Battery Voltage** and **Charging**
   - level uses Seeed's voltage curve; voltage is read every 10 s and
