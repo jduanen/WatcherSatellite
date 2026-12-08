@@ -130,7 +130,7 @@ App that shows the current state of the local airspace as given by a local
 ADS-B receiver.
 
 ![Aircraft Situation Display](./screenshots/aircraft_radar.gif)
-![Information for Selected Aircraft](./screenshots/aircraft_radar.gif)
+![Information for Selected Aircraft](./screenshots/aircraft_detail.gif)
 
 * data: your ADS-B receiver's `aircraft.json` (readsb / dump1090 / tar1090),
   set as `adsb_url` in the stub's `substitutions:`; polled every 5 s while the
