@@ -1,0 +1,83 @@
+# Screenshot sequence for snapshot.yaml (see tools/snapshot/README.md).
+# 35 s after boot, shows each page in turn and dumps it (and the top layer:
+# clock and battery) over the log; tools/snapshot/recv.py captures the dumps.
+# Assistant pages get sample texts; the camera takes a real picture and the
+# AI Task describes it (needs HA); aircraft data is live.
+
+external_components:
+  - source: tools/snapshot/components
+    components: [lvsnap]
+
+lvsnap:
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - delay: 35s
+        - script.execute: snap_all
+
+script:
+  - id: snap_all
+    then:
+      - logger.log: "SNAPS START"
+      - lvgl.page.show: launcher_page
+      - delay: 1s
+      - lambda: lvsnap::page(id(launcher_page)->obj, "launcher");
+      - lvgl.page.show: idle_page
+      - delay: 1s
+      - lambda: lvsnap::page(id(idle_page)->obj, "assistant_ready");
+      - lvgl.page.show: listening_page
+      - delay: 1s
+      - lambda: lvsnap::page(id(listening_page)->obj, "assistant_listening");
+      - lvgl.label.update: {id: heard_label, text: "What's the weather like this afternoon?"}
+      - lvgl.page.show: thinking_page
+      - delay: 1s
+      - lambda: lvsnap::page(id(thinking_page)->obj, "assistant_thinking");
+      - lvgl.label.update:
+          id: reply_label
+          text: "This afternoon will be partly cloudy with a high of 58 degrees and a light breeze from the west. Rain is likely after 8 pm, so bring a jacket if you're heading out this evening."
+      - lvgl.page.show: speaking_page
+      - delay: 1s
+      - lambda: lvsnap::page(id(speaking_page)->obj, "assistant_speaking");
+      - lvgl.label.update: {id: error_label, text: "No speech detected"}
+      - lvgl.page.show: error_page
+      - delay: 1s
+      - lambda: lvsnap::page(id(error_page)->obj, "assistant_error");
+      - lvgl.page.show: radar_page
+      - delay: 10s
+      - lambda: lvsnap::page(id(radar_page)->obj, "aircraft_radar");
+      - script.execute: radar_click
+      - delay: 5s
+      - lambda: lvsnap::page(id(detail_page)->obj, "aircraft_detail");
+      - lvgl.page.show: camera_page
+      - delay: 1s
+      - lambda: lvsnap::page(id(camera_page)->obj, "camera_ready");
+      - lambda: id(himax_camera).capture();
+      - delay: 8s
+      - lambda: lvsnap::page(id(camera_page)->obj, "camera_picture");
+      # Describe it (camera.yaml); the description is spoken on the reply page
+      - lvgl.label.update: {id: reply_label, text: ""}
+      - script.execute: camera_describe
+      - wait_until:
+          condition:
+            lambda: return id(speaking_page)->is_showing() && strlen(lv_label_get_text(id(reply_label))) > 3;
+          timeout: 90s
+      - delay: 1s
+      - lambda: lvsnap::page(id(speaking_page)->obj, "camera_description");
+      - media_player.stop: va_media
+      - lvgl.page.show: settings_page
+      - delay: 1s
+      - lambda: lvsnap::page(id(settings_page)->obj, "settings");
+      # The whole settings list at once (taller than the display)
+      - lambda: |-
+          lv_obj_t *l = id(settings_list);
+          lv_obj_set_height(l, LV_SIZE_CONTENT);
+          lvsnap::dump(l, "settings_full");
+          lv_obj_set_height(l, 330);
+      - lvgl.label.update: {id: power_label, text: "Battery low\nPlease charge"}
+      - lvgl.page.show: power_page
+      - delay: 1s
+      - lambda: lvsnap::page(id(power_page)->obj, "power_notice");
+      - logger.log: "SNAPS DONE"
+      - script.execute: show_home

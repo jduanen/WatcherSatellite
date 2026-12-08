@@ -5,6 +5,8 @@ ESPHome firmware that turns a SeeedStudio SenseCAP Watcher into a push-to-talk
 Home Assistant voice satellite (chatting with an LLM via HA's Ollama
 integration), with a wheel/touch UI.
 
+**TODO:** image of ???? here
+
 ## Objectives, Features, and Development Approach
 
 * Objectives
@@ -93,12 +95,15 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/ui.yaml` | LVGL status pages (idle, listening, thinking, speaking, error) and clock |
 | `packages/settings.yaml` | Settings page (assistant, volume, brightness, screen off, status LED, new chat, power off), wheel as LVGL encoder |
 | `packages/power.yaml` | Battery voltage/level, charging status, power off (HA button and settings item), battery label |
-| `packages/launcher.yaml` | App launcher (Assistant / Aircraft / Camera / Settings) and the remembered home app |
+| `packages/launcher.yaml` | App launcher (Assistant / Camera / Aircraft / Settings) and the remembered home app |
 | `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
 | `components/adsb/` | ESPHome external component: parses `aircraft.json`, distances/bearings, draws the radar blips |
 | `packages/camera.yaml` | Camera app; Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button, **Camera Resolution** select, Assistant 2 pipeline switching (Phase 7A) |
 | `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax (>= 4 ms between transfers); each picture takes two frames and drops the first, which the chip buffered after the previous request; still JPEG pictures as an ESPHome camera, shown in LVGL via the ESP32-S3 ROM JPEG decoder |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
+| `snapshot.yaml` | `dev.yaml` plus the screenshot sequence: dumps every display page over USB |
+| `tools/snapshot/` | Screenshot tooling: `lvsnap` external component, page sequence, capture (`recv.py`) and GIF (`togif.py`) scripts; see its README |
+| `screenshots/` | GIF screenshots of the display pages, made with `tools/snapshot` |
 
 ## Setup
 
@@ -128,6 +133,203 @@ cp secrets.yaml.example secrets.yaml   # then fill in real values
 ./venv/bin/esphome config dev.yaml     # validate
 ./venv/bin/esphome run dev.yaml        # compile + flash (USB or OTA)
 ```
+
+### Screenshots (optional)
+`snapshot.yaml` builds firmware that renders every display page and sends
+it over the USB log; `tools/snapshot/README.md` has the steps. The results
+are in `screenshots/`.
+
+## Operation
+
+**TODO:** image of device goes here
+
+### Apps
+
+The top-level display page for this device provides a menu containing all
+of the available apps and the Settings page.
+
+**TODO:** image of the top-level page here
+
+* long-press the home screen to open the launcher: **Assistant**,
+  **Camera**, **Aircraft** or **Settings** (wheel: turn and press; or tap)
+* the chosen app becomes the home screen, which every other page returns to;
+  it is remembered across reboots
+* double-click the wheel button in any app (including its listening,
+  thinking and reply pages) to leave it: a voice request, reply,
+  announcement or picture description in progress is cancelled and the
+  launcher opens. Pages that finish later return to the launcher until an
+  app is chosen. Not on the launcher or Settings pages.
+  - the second press must start within 350 ms (`double_click_ms` in
+    `packages/input.yaml`) of releasing a short first click
+  - so a single click on the Aircraft and Camera pages acts 350 ms after
+    release; in the Assistant the first press starts a request as usual,
+    and the second cancels it
+* **Aircraft**: radar of nearby aircraft, see below
+* **Camera**: take pictures and talk to a multimodal assistant, see below
+
+### LLM Assistant App
+
+This device doesn't use a wake-word, but rather, a tap on the touchscreen
+or a (single) click of the scroll wheel is used to signal the start of a
+(speech-based) query to be issued to the currently selected LLM.
+
+**TODO:** image of the assistant page here
+
+* hold the wheel button, speak, release
+  - release mutes the mic; HA's speech detection then ends the request
+    (about a second) and the reply is spoken
+  - `voice_assistant.stop` is not used on release because HA treats a stop
+    request as an abort and gives no reply
+* or tap the idle screen to talk; HA's speech detection ends the request
+* the idle page shows "Not connected" until HA is ready to take voice
+  requests (e.g. for ~30 s after boot or an update); talking does nothing until
+  it shows "Ready"
+* press the button while a request or reply is in progress to cancel it;
+  on screen, tap while listening/thinking, or long-press while speaking
+  - replies play through the media player, so cancel stops them at once
+    (with a plain speaker HA streams the reply at real-time pace and only a
+    new request can stop it, so a reply couldn't be cancelled)
+* the screen shows what was heard while thinking and the reply text while
+  speaking (turn the wheel to scroll a long reply)
+  - ESPHome's voice_assistant cuts the reply text to 500 characters (497 +
+    "...") before the display gets it; the spoken reply is complete
+  - after the reply finishes, its text stays on screen for 60 s; long-press
+    to close it sooner, or press the button to ask the next question
+  - short taps are ignored on the reply page: the SPD2010 touch driver can
+    split a drag into several taps
+* follow-up questions within 5 minutes of the last one continue the same chat
+* status LED: off = idle, blue = listening, pulsing amber = thinking,
+  green = speaking, red (3 s) = error
+* HA-side settings on the device page
+  - **Assistant**: the pipeline that uses the Ollama conversation agent
+  - **Finished speaking detection**: `Relaxed`, so a pause while still holding
+    the button is less likely to end the request early
+* in the Ollama integration options, "Max history messages" limits how much of
+  the chat the LLM sees
+* **Status LED Indicator** switch (device page, Configuration): turns the
+  status LED colours on/off
+
+### Camera App
+
+In addition to making speech input queries on the selected LLM, this app
+takes a snapshot with the device's camera and sends that as a query to the
+defined multi-modal model. In response, the device prints a description of
+the given image, as well as generating speech output.
+
+**TODO:** image of the camera page here
+
+* click the wheel (or tap the screen) to take a picture; it is shown on
+  screen (cropped to a circle) and becomes HA's **Camera** entity. Then it
+  is described: "Describing...", and the description appears on the reply
+  page and is spoken. Hold the wheel to talk; long-press the screen for the
+  launcher.
+* description: HA's `ai_task.generate_data` with the picture attached
+  (`ai_task_entity`, default `ai_task.ollama_multi_modal_ai_task`: an AI
+  Task using a vision model; override under `substitutions:` in the stub),
+  spoken with `assist_satellite.announce` on this device (uses the current
+  pipeline's TTS). The device's own camera and assist satellite entities
+  are found in HA from its assistant select (`assistant_select`), so their
+  names don't matter. Gives up after 90 s.
+* detail: HA's **Description Detail** select or Settings -> **Description**
+  (the same setting): Brief (one sentence), Normal (two or three) or
+  Detailed (under 120 words); kept across reboots
+* follow-up questions (hold to talk) go to the Assistant 2 pipeline, whose
+  conversation agent does not see the picture or its description
+* resolution: HA's **Camera Resolution** select (device configuration):
+  416x416 (default) or 640x480; kept across reboots
+* assistant: the Camera app talks to the pipeline chosen in HA's
+  **Assistant 2** select (e.g. one with a multimodal model); the other apps
+  use **Assistant**. HA only picks Assistant 2 by wake word, which this
+  device doesn't use, so while the Camera app is the home app the device
+  sets its **Assistant** select to Assistant 2's pipeline, and puts the
+  previous one back when you pick another app. (Changing Settings ->
+  Assistant while in the Camera app changes it only until you leave.)
+* requires **Allow the device to perform Home Assistant actions** (as for
+  Settings -> Assistant). The select's entity ID must be
+  `select.sensecap_watcher_assistant_2`; otherwise set `assistant2_select`
+  under `substitutions:` in the stub
+* "Take Picture" (HA, diagnostic) also takes a picture
+
+### Aircraft app
+* data: your ADS-B receiver's `aircraft.json` (readsb / dump1090 / tar1090),
+  set as `adsb_url` in the stub's `substitutions:`; polled every 5 s while the
+  radar is showing and the assistant is idle
+* centred on HA's home zone (`zone.home`); north is up
+* range rings at 1/3, 2/3 and full range, labelled in miles; set the range
+  in Settings -> **Radar range** (2-30 mi, default 8)
+* each aircraft: a dot coloured by altitude (orange < 3,000 ft, yellow
+  < 10,000, green < 20,000, light blue < 30,000, violet above; grey on the
+  ground, white unknown), sized by category (small = light/unknown,
+  medium = large, big = heavy; square = helicopter), with a line showing its
+  direction (longer = faster); the nearest 6 show their callsign
+* controls on the radar and details pages:
+  - turn the wheel: select the next farther / nearer aircraft (white ring)
+  - click the wheel button (or tap the screen): radar -> details of the
+    selection (the nearest if none); details -> back to the radar
+  - hold the wheel button (0.5 s or more): push-to-talk, as on the
+    Assistant page
+  - long-press the screen: app launcher
+* details: callsign, type, registration and operator, route (airport codes
+  and cities), altitude and climb/descent, speed and track, distance and
+  direction from home, squawk; turning the wheel steps through aircraft
+  - type, registration, operator and route come from
+    [adsbdb](https://www.adsbdb.com) (free, no key), looked up once per
+    aircraft
+* the `adsb` component is pulled from this repo on GitHub
+  (`adsb_source`), so push `components/` before building in HA; `dev.yaml`
+  uses the local copy
+
+### Settings
+* open from the launcher; "Done" returns to the home screen
+* turn the wheel to move between items; press to select. On a slider or the
+  assistant list, press to start editing, turn to change, press to finish.
+  Touch works too.
+* the selected item has a cyan ring, which turns orange while editing
+* items
+  - **Assistant**: the HA pipeline (LLM) to talk to; "Default" is HA's
+    preferred pipeline. Applied 1.5 s after the selection stops changing.
+  - **Volume**: 0-100 %, the same as the **Media Player** entity's volume in
+    HA (kept across reboots); 0 % is silent, 1-100 % spans -48..+16 dB on the
+    DAC (0 dB is at 75 %; above that is digital gain, which can clip loud
+    speech)
+  - **Brightness**: backlight, 10-100 % (kept across reboots)
+  - **Screen off**: turn the backlight off after 30 s, or 1, 3 or 5 min, with no
+    input, or **Never** (the default; kept across reboots). Any touch, wheel
+    turn or button press turns it back on, and also acts as usual (e.g. a
+    turn on the idle page changes the volume; holding the button talks). The
+    screen stays on while the assistant is running.
+  - **Description**: Camera app picture description length (Brief /
+    Normal / Detailed), the same as HA's **Description Detail**
+  - **Status LED**: same as the Status LED Indicator switch
+  - **New chat**: forget the current conversation now
+  - **Reboot**: press, then press again within 3 s (also a **Reboot** button
+    in HA)
+  - **Power off**: press, then press again within 3 s
+* on the idle page, turning the wheel changes the volume
+* HA requirements for **Assistant**
+  - ESPHome integration → device → Configure: enable **Allow the device to
+    perform Home Assistant actions**
+  - the device's assistant select must be `select.sensecap_watcher_assistant`;
+    if HA named it differently, set `assistant_select` under `substitutions:`
+    in the stub
+
+### Battery and power
+* battery level (and a charge symbol while charging) shows at the bottom of
+  the screen; HA gets **Battery Level**, **Battery Voltage** and **Charging**
+  - level uses Seeed's voltage curve; voltage is read every 10 s and
+    averaged, so it lags changes by about 30 s
+* power off: **Power Off** button in HA, or Settings → Power off
+  - only works on battery: on USB power the ESP32 stays on but the display
+    loses power, so the device reboots and then shows "On USB power: unplug
+    to power off"
+* power on: hold the wheel button about 3 s
+* low battery (only while not charging):
+  - at 15 % the battery level turns red, and if the device is idle a
+    "Battery low" notice shows once
+  - at 5 % for about 90 s it powers itself off, so the battery is never run
+    flat (a flat battery can't power the device on; plug in USB to recover)
+  - levels are `battery_warn_level` / `battery_off_level` substitutions in
+    `packages/power.yaml`; override them in the stub's `substitutions:`
 
 ## Development Process
 
@@ -255,210 +457,6 @@ The first thing I'd like to be able to do is to click on the wheel to take a pic
 I want to put a new back on the SenseCap Watcher device that includes a larger battery and with wireless charging capability.
 
 This is a hardware-only task and shouldn't require any changes (or even awareness) to the device's software.
-
-## Risks and Open Items
-
-* full-duplex mic and speaker on one I2S bus
-* the sample rate of TTS audio sent to the speaker
-* PSRAM/LVGL buffer size at 412x412 alongside the voice buffers
-* start with buffer_size: 25%.
-* enable_idf_experimental_features/min_version: 2026.11.0
-  - keep these as-is unless validation complains.
-
-## End-to-End Verification
-
-* after each phase:
-  - Device Builder validate → compile → OTA
-    * check the logs, then run the phase's checks above
-  - final acceptance criteria:
-    * from a cold boot, hold the button, ask a question, get a spoken and on-screen reply
-    * ask a follow-up that relies on context
-    * change the LLM and volume from the device UI
-    * confirm the LED states match each phase
-
-## Status
-
-Built in phases (board → audio → push-to-talk LLM chat → status display →
-settings UI → apps). Phases 1-5, 6A and 7A work on the device: hold-to-talk or
-tap-to-talk gets a clean spoken reply from the Ollama pipeline, chat context
-carries over between questions, the status LED and screen follow each stage,
-and the settings page (assistant, volume, brightness, radar range, status
-LED, new chat, reboot, power off) works with the wheel and touch. The app
-launcher switches between the Assistant and the Aircraft tracker (radar,
-aircraft selection, details with adsbdb lookups). Battery level, charging
-status, power off, power on, the low-battery warning, automatic power off
-at 5% and the screen-off timeout also work, and a double-click leaves any
-app for the launcher. Phase 7A (camera) works: the Camera app takes
-pictures at 416x416 or 640x480 and shows them on screen and in HA, talks to
-the Assistant 2 pipeline, and speaks a description of each picture from the
-AI Task, at the detail level chosen in HA or Settings.
-
-### Using push-to-talk
-* hold the wheel button, speak, release
-  - release mutes the mic; HA's speech detection then ends the request
-    (about a second) and the reply is spoken
-  - `voice_assistant.stop` is not used on release because HA treats a stop
-    request as an abort and gives no reply
-* or tap the idle screen to talk; HA's speech detection ends the request
-* the idle page shows "Not connected" until HA is ready to take voice
-  requests (e.g. for ~30 s after boot or an update); talking does nothing until
-  it shows "Ready"
-* press the button while a request or reply is in progress to cancel it;
-  on screen, tap while listening/thinking, or long-press while speaking
-  - replies play through the media player, so cancel stops them at once
-    (with a plain speaker HA streams the reply at real-time pace and only a
-    new request can stop it, so a reply couldn't be cancelled)
-* the screen shows what was heard while thinking and the reply text while
-  speaking (turn the wheel to scroll a long reply)
-  - ESPHome's voice_assistant cuts the reply text to 500 characters (497 +
-    "...") before the display gets it; the spoken reply is complete
-  - after the reply finishes, its text stays on screen for 60 s; long-press
-    to close it sooner, or press the button to ask the next question
-  - short taps are ignored on the reply page: the SPD2010 touch driver can
-    split a drag into several taps
-* follow-up questions within 5 minutes of the last one continue the same chat
-* status LED: off = idle, blue = listening, pulsing amber = thinking,
-  green = speaking, red (3 s) = error
-* HA-side settings on the device page
-  - **Assistant**: the pipeline that uses the Ollama conversation agent
-  - **Finished speaking detection**: `Relaxed`, so a pause while still holding
-    the button is less likely to end the request early
-* in the Ollama integration options, "Max history messages" limits how much of
-  the chat the LLM sees
-* **Status LED Indicator** switch (device page, Configuration): turns the
-  status LED colours on/off
-
-### Apps
-* long-press the home screen to open the launcher: **Assistant**,
-  **Aircraft**, **Camera** or **Settings** (wheel: turn and press; or tap)
-* the chosen app becomes the home screen, which every other page returns to;
-  it is remembered across reboots
-* double-click the wheel button in any app (including its listening,
-  thinking and reply pages) to leave it: a voice request, reply,
-  announcement or picture description in progress is cancelled and the
-  launcher opens. Pages that finish later return to the launcher until an
-  app is chosen. Not on the launcher or Settings pages.
-  - the second press must start within 350 ms (`double_click_ms` in
-    `packages/input.yaml`) of releasing a short first click
-  - so a single click on the Aircraft and Camera pages acts 350 ms after
-    release; in the Assistant the first press starts a request as usual,
-    and the second cancels it
-* **Aircraft**: radar of nearby aircraft, see below
-* **Camera**: take pictures and talk to a multimodal assistant, see below
-
-### Camera app
-* click the wheel (or tap the screen) to take a picture; it is shown on
-  screen (cropped to a circle) and becomes HA's **Camera** entity. Then it
-  is described: "Describing...", and the description appears on the reply
-  page and is spoken. Hold the wheel to talk; long-press the screen for the
-  launcher.
-* description: HA's `ai_task.generate_data` with the picture attached
-  (`ai_task_entity`, default `ai_task.ollama_multi_modal_ai_task`: an AI
-  Task using a vision model; override under `substitutions:` in the stub),
-  spoken with `assist_satellite.announce` on this device (uses the current
-  pipeline's TTS). The device's own camera and assist satellite entities
-  are found in HA from its assistant select (`assistant_select`), so their
-  names don't matter. Gives up after 90 s.
-* detail: HA's **Description Detail** select or Settings -> **Description**
-  (the same setting): Brief (one sentence), Normal (two or three) or
-  Detailed (under 120 words); kept across reboots
-* follow-up questions (hold to talk) go to the Assistant 2 pipeline, whose
-  conversation agent does not see the picture or its description
-* resolution: HA's **Camera Resolution** select (device configuration):
-  416x416 (default) or 640x480; kept across reboots
-* assistant: the Camera app talks to the pipeline chosen in HA's
-  **Assistant 2** select (e.g. one with a multimodal model); the other apps
-  use **Assistant**. HA only picks Assistant 2 by wake word, which this
-  device doesn't use, so while the Camera app is the home app the device
-  sets its **Assistant** select to Assistant 2's pipeline, and puts the
-  previous one back when you pick another app. (Changing Settings ->
-  Assistant while in the Camera app changes it only until you leave.)
-* requires **Allow the device to perform Home Assistant actions** (as for
-  Settings -> Assistant). The select's entity ID must be
-  `select.sensecap_watcher_assistant_2`; otherwise set `assistant2_select`
-  under `substitutions:` in the stub
-* "Take Picture" (HA, diagnostic) also takes a picture
-
-### Aircraft app
-* data: your ADS-B receiver's `aircraft.json` (readsb / dump1090 / tar1090),
-  set as `adsb_url` in the stub's `substitutions:`; polled every 5 s while the
-  radar is showing and the assistant is idle
-* centred on HA's home zone (`zone.home`); north is up
-* range rings at 1/3, 2/3 and full range, labelled in miles; set the range
-  in Settings -> **Radar range** (2-30 mi, default 8)
-* each aircraft: a dot coloured by altitude (orange < 3,000 ft, yellow
-  < 10,000, green < 20,000, light blue < 30,000, violet above; grey on the
-  ground, white unknown), sized by category (small = light/unknown,
-  medium = large, big = heavy; square = helicopter), with a line showing its
-  direction (longer = faster); the nearest 6 show their callsign
-* controls on the radar and details pages:
-  - turn the wheel: select the next farther / nearer aircraft (white ring)
-  - click the wheel button (or tap the screen): radar -> details of the
-    selection (the nearest if none); details -> back to the radar
-  - hold the wheel button (0.5 s or more): push-to-talk, as on the
-    Assistant page
-  - long-press the screen: app launcher
-* details: callsign, type, registration and operator, route (airport codes
-  and cities), altitude and climb/descent, speed and track, distance and
-  direction from home, squawk; turning the wheel steps through aircraft
-  - type, registration, operator and route come from
-    [adsbdb](https://www.adsbdb.com) (free, no key), looked up once per
-    aircraft
-* the `adsb` component is pulled from this repo on GitHub
-  (`adsb_source`), so push `components/` before building in HA; `dev.yaml`
-  uses the local copy
-
-### Settings
-* open from the launcher; "Done" returns to the home screen
-* turn the wheel to move between items; press to select. On a slider or the
-  assistant list, press to start editing, turn to change, press to finish.
-  Touch works too.
-* the selected item has a cyan ring, which turns orange while editing
-* items
-  - **Assistant**: the HA pipeline (LLM) to talk to; "Default" is HA's
-    preferred pipeline. Applied 1.5 s after the selection stops changing.
-  - **Volume**: 0-100 %, the same as the **Media Player** entity's volume in
-    HA (kept across reboots); 0 % is silent, 1-100 % spans -48..+16 dB on the
-    DAC (0 dB is at 75 %; above that is digital gain, which can clip loud
-    speech)
-  - **Brightness**: backlight, 10-100 % (kept across reboots)
-  - **Screen off**: turn the backlight off after 30 s, or 1, 3 or 5 min, with no
-    input, or **Never** (the default; kept across reboots). Any touch, wheel
-    turn or button press turns it back on, and also acts as usual (e.g. a
-    turn on the idle page changes the volume; holding the button talks). The
-    screen stays on while the assistant is running.
-  - **Description**: Camera app picture description length (Brief /
-    Normal / Detailed), the same as HA's **Description Detail**
-  - **Status LED**: same as the Status LED Indicator switch
-  - **New chat**: forget the current conversation now
-  - **Reboot**: press, then press again within 3 s (also a **Reboot** button
-    in HA)
-  - **Power off**: press, then press again within 3 s
-* on the idle page, turning the wheel changes the volume
-* HA requirements for **Assistant**
-  - ESPHome integration → device → Configure: enable **Allow the device to
-    perform Home Assistant actions**
-  - the device's assistant select must be `select.sensecap_watcher_assistant`;
-    if HA named it differently, set `assistant_select` under `substitutions:`
-    in the stub
-
-### Battery and power
-* battery level (and a charge symbol while charging) shows at the bottom of
-  the screen; HA gets **Battery Level**, **Battery Voltage** and **Charging**
-  - level uses Seeed's voltage curve; voltage is read every 10 s and
-    averaged, so it lags changes by about 30 s
-* power off: **Power Off** button in HA, or Settings → Power off
-  - only works on battery: on USB power the ESP32 stays on but the display
-    loses power, so the device reboots and then shows "On USB power: unplug
-    to power off"
-* power on: hold the wheel button about 3 s
-* low battery (only while not charging):
-  - at 15 % the battery level turns red, and if the device is idle a
-    "Battery low" notice shows once
-  - at 5 % for about 90 s it powers itself off, so the battery is never run
-    flat (a flat battery can't power the device on; plug in USB to recover)
-  - levels are `battery_warn_level` / `battery_off_level` substitutions in
-    `packages/power.yaml`; override them in the stub's `substitutions:`
 
 ## Links
 * open-source HW documentation and firmware binaries

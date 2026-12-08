@@ -1,0 +1,5 @@
+# Screenshot build: dev.yaml plus the snapshot sequence (tools/snapshot).
+# Flash over USB, then run tools/snapshot/recv.py; see tools/snapshot/README.md.
+packages:
+  dev: !include dev.yaml
+  snapshot: !include tools/snapshot/snapshot_pkg.yaml

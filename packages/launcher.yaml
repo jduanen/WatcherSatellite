@@ -2,8 +2,8 @@
 # Requires ui.yaml, settings.yaml, aircraft.yaml, camera.yaml. Push-to-talk is off on this
 # page (voice.yaml).
 #
-# Long-press the home screen to open the launcher: Assistant, Aircraft,
-# Camera or Settings, chosen with the wheel (turn, press) or a tap. The chosen app
+# Long-press the home screen to open the launcher: Assistant, Camera,
+# Aircraft or Settings, chosen with the wheel (turn, press) or a tap. The chosen app
 # becomes the home screen that every other page returns to (show_home), and
 # is remembered across reboots.
 #
@@ -147,15 +147,6 @@ lvgl:
                   widgets:
                     - label: {align: CENTER, text: "Assistant"}
               - button:
-                  id: launch_aircraft
-                  group: launcher_group
-                  width: 220
-                  height: 56
-                  on_click:
-                    - script.execute: {id: open_app, app: 1}
-                  widgets:
-                    - label: {align: CENTER, text: "Aircraft"}
-              - button:
                   id: launch_camera
                   group: launcher_group
                   width: 220
@@ -164,6 +155,15 @@ lvgl:
                     - script.execute: {id: open_app, app: 2}
                   widgets:
                     - label: {align: CENTER, text: "Camera"}
+              - button:
+                  id: launch_aircraft
+                  group: launcher_group
+                  width: 220
+                  height: 56
+                  on_click:
+                    - script.execute: {id: open_app, app: 1}
+                  widgets:
+                    - label: {align: CENTER, text: "Aircraft"}
               - button:
                   group: launcher_group
                   width: 220
