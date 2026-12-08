@@ -239,8 +239,8 @@ lvgl:
             lv_roller_set_selected(id(detail_roller)->obj,
                                    id(description_detail).active_index().value_or(1), LV_ANIM_OFF);
         - lambda: |-
-            static const int timeout_values[] = {60, 180, 300, 0};
-            for (int k = 0; k < 4; k++)
+            static const int timeout_values[] = {30, 60, 180, 300, 0};
+            for (int k = 0; k < 5; k++)
               if (timeout_values[k] == id(screen_timeout))
                 lv_roller_set_selected(id(screen_roller)->obj, k, LV_ANIM_OFF);
         - lambda: lv_obj_scroll_to_y(id(settings_list), 0, LV_ANIM_OFF);
@@ -331,7 +331,7 @@ lvgl:
                   scroll_on_focus: true
                   width: 160
                   visible_row_count: 3
-                  options: ["1 min", "3 min", "5 min", "Never"]
+                  options: ["30 s", "1 min", "3 min", "5 min", "Never"]
                   text_color: 0xCCCCCC
                   selected:
                     bg_color: 0x00E5FF
@@ -339,8 +339,8 @@ lvgl:
                     text_color: 0x000000
                   on_value:
                     - lambda: |-
-                        static const int timeout_values[] = {60, 180, 300, 0};
-                        id(screen_timeout) = timeout_values[std::min<int>(lv_roller_get_selected(id(screen_roller)->obj), 3)];
+                        static const int timeout_values[] = {30, 60, 180, 300, 0};
+                        id(screen_timeout) = timeout_values[std::min<int>(lv_roller_get_selected(id(screen_roller)->obj), 4)];
               - label:
                   styles: sub_text
                   text: "Description"

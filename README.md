@@ -421,7 +421,7 @@ of each picture from the AI Task; the detail levels are not yet verified.
     DAC (0 dB is at 75 %; above that is digital gain, which can clip loud
     speech)
   - **Brightness**: backlight, 10-100 % (kept across reboots)
-  - **Screen off**: turn the backlight off after 1, 3 or 5 min with no
+  - **Screen off**: turn the backlight off after 30 s, or 1, 3 or 5 min, with no
     input, or **Never** (the default; kept across reboots). Any touch, wheel
     turn or button press turns it back on, and also acts as usual (e.g. a
     turn on the idle page changes the volume; holding the button talks). The
