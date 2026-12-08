@@ -97,7 +97,7 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
 | `components/adsb/` | ESPHome external component: parses `aircraft.json`, distances/bearings, draws the radar blips |
 | `packages/camera.yaml` | Camera app; Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button, **Camera Resolution** select, Assistant 2 pipeline switching (Phase 7, in progress) |
-| `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax (>= 4 ms between transfers); still JPEG pictures as an ESPHome camera, shown in LVGL via the ESP32-S3 ROM JPEG decoder |
+| `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax (>= 4 ms between transfers); each picture takes two frames and drops the first, which the chip buffered after the previous request; still JPEG pictures as an ESPHome camera, shown in LVGL via the ESP32-S3 ROM JPEG decoder |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 
 ## Setup

@@ -33,7 +33,10 @@ static constexpr uint32_t WAIT_MS = 10;
 // After a command, also poll without sync this often, for this long
 static constexpr uint32_t POLL_MS = 200;
 static constexpr uint32_t REPLY_WINDOW_MS = 10000;
-static constexpr uint32_t CAPTURE_TIMEOUT_MS = 8000;
+static constexpr uint32_t CAPTURE_TIMEOUT_MS = 10000;
+// The first frame of a sample request is the one the chip buffered after the
+// previous request (the previous scene): take one more and keep the last
+static constexpr int STALE_FRAMES = 1;
 static constexpr size_t MAX_RX = 512 * 1024;
 
 void SSCMACamera::setup() {
@@ -195,6 +198,11 @@ void SSCMACamera::handle_reply_(const char *frame, size_t len) {
         this->fail_capture_("no image in reply");
       return;
     }
+    if (this->skip_frames_ > 0) {
+      this->skip_frames_--;
+      ESP_LOGD(TAG, "Dropping buffered frame (%u base64 bytes)", (unsigned) b64_len);
+      return;
+    }
     auto jpeg = std::make_shared<Jpeg>();
     jpeg->data.resize(b64_len * 3 / 4 + 3);
     const size_t n = base64_decode(reinterpret_cast<const uint8_t *>(b64), b64_len, jpeg->data.data(), jpeg->data.size());
@@ -239,7 +247,8 @@ bool SSCMACamera::capture() {
   if (!this->ready_ || this->capturing_)
     return false;
   this->capturing_ = true;
-  this->send_("AT+SAMPLE=1");
+  this->skip_frames_ = STALE_FRAMES;
+  this->send_(str_sprintf("AT+SAMPLE=%d", STALE_FRAMES + 1));
   this->set_timeout("capture", CAPTURE_TIMEOUT_MS, [this]() { this->fail_capture_("timeout"); });
   return true;
 }

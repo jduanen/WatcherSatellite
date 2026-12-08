@@ -106,6 +106,7 @@ class SSCMACamera : public camera::Camera,
 
   bool ready_{false};
   bool capturing_{false};
+  uint8_t skip_frames_{0};  // stale frames still to drop in this capture
   uint8_t pending_requesters_{0};
   std::vector<char, RAMAllocator<char>> rx_;  // in PSRAM: a picture reply is tens of kB
   uint8_t *chunk_{nullptr};  // DMA-capable receive buffer
