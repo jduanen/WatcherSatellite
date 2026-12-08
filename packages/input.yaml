@@ -1,5 +1,24 @@
 # Rotary wheel (GPIO41/42) and its push button (IO expander pin 3).
 # Requires board.yaml (io_expander).
+#
+# Double-click detection: wheel_double is true during a press that starts
+# within double_click_ms of the release of a short click. These actions run
+# before every package's !extend of wheel_button, so those can test it.
+
+substitutions:
+  double_click_ms: "350"
+
+globals:
+  - id: wheel_down_ms
+    type: uint32_t
+    initial_value: "0"
+  # Release time of the last short click (0 = none)
+  - id: wheel_up_ms
+    type: uint32_t
+    initial_value: "0"
+  - id: wheel_double
+    type: bool
+    initial_value: "false"
 
 sensor:
   - platform: rotary_encoder
@@ -13,3 +32,14 @@ binary_sensor:
     id: wheel_button
     name: Wheel Button
     pin: {tca9555: io_expander, number: 3, mode: INPUT, inverted: true}
+    on_press:
+      - lambda: |-
+          uint32_t now = millis();
+          id(wheel_double) = id(wheel_up_ms) != 0 && now - id(wheel_up_ms) < ${double_click_ms};
+          id(wheel_up_ms) = 0;
+          id(wheel_down_ms) = now;
+    on_release:
+      - lambda: |-
+          uint32_t now = millis();
+          // The second click of a double-click does not start another
+          if (!id(wheel_double) && now - id(wheel_down_ms) < ${double_click_ms}) id(wheel_up_ms) = now;

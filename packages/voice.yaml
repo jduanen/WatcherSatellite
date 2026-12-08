@@ -83,8 +83,13 @@ voice_assistant:
     - globals.set: {id: va_replied, value: "false"}
     - lvgl.label.update: {id: heard_label, text: ""}
     - lvgl.label.update: {id: reply_label, text: ""}
-    - lvgl.page.show: listening_page
-    - script.execute: {id: led_show, r: 0.0, g: 0.0, b: 1.0, pulse: false}
+    # Not for a request cancelled while starting (e.g. by a double-click)
+    - if:
+        condition:
+          lambda: return !id(va_cancelled);
+        then:
+          - lvgl.page.show: listening_page
+          - script.execute: {id: led_show, r: 0.0, g: 0.0, b: 1.0, pulse: false}
   on_stt_vad_end:
     - if:
         condition:
@@ -155,9 +160,10 @@ binary_sensor:
             # The wheel button is the select key on these pages (the radar
             # and camera pages do their own click/hold-to-talk). Checked by page, not
             # by flags set in on_load/on_unload: LVGL fires the new page's
-            # load before the old page's unload.
+            # load before the old page's unload. A double-click (input.yaml)
+            # leaves the app instead (launcher.yaml).
             lambda: |-
-              return !id(settings_page)->is_showing() && !id(launcher_page)->is_showing() &&
+              return !id(wheel_double) && !id(settings_page)->is_showing() && !id(launcher_page)->is_showing() &&
                      !id(radar_page)->is_showing() && !id(detail_page)->is_showing() &&
                      !id(camera_page)->is_showing();
           then:

@@ -289,8 +289,8 @@ aircraft selection, details with adsbdb lookups). Battery level, charging
 status, power off, power on and the low-battery warning also work;
 automatic power off is not yet verified. Phase 7 (camera) in progress: the
 Camera app takes pictures at 416x416 or 640x480 and shows them on screen
-and in HA, and talks to the Assistant 2 pipeline; spoken photo
-descriptions are not yet verified.
+and in HA, talks to the Assistant 2 pipeline, and speaks a description
+of each picture from the AI Task; the detail levels are not yet verified.
 
 ### Using push-to-talk
 * hold the wheel button, speak, release
@@ -332,6 +332,16 @@ descriptions are not yet verified.
   **Aircraft**, **Camera** or **Settings** (wheel: turn and press; or tap)
 * the chosen app becomes the home screen, which every other page returns to;
   it is remembered across reboots
+* double-click the wheel button in any app (including its listening,
+  thinking and reply pages) to leave it: a voice request, reply,
+  announcement or picture description in progress is cancelled and the
+  launcher opens. Pages that finish later return to the launcher until an
+  app is chosen. Not on the launcher or Settings pages.
+  - the second press must start within 350 ms (`double_click_ms` in
+    `packages/input.yaml`) of releasing a short first click
+  - so a single click on the Aircraft and Camera pages acts 350 ms after
+    release; in the Assistant the first press starts a request as usual,
+    and the second cancels it
 * **Aircraft**: radar of nearby aircraft, see below
 * **Camera**: take pictures and talk to a multimodal assistant, see below
 

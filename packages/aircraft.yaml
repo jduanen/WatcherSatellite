@@ -158,6 +158,17 @@ script:
           else:
             - lvgl.page.show: radar_page
   # Button held 0.5 s on a radar page: talk
+  # A wheel click, unless a second click makes it a double-click (launcher.yaml)
+  - id: radar_click_later
+    mode: restart
+    then:
+      - delay: ${double_click_ms}ms
+      - script.execute: radar_click
+  - id: !extend exit_app
+    then:
+      - globals.set: {id: radar_press, value: "false"}
+      - script.stop: hold_to_talk
+      - script.stop: radar_click_later
   - id: hold_to_talk
     mode: restart
     then:
@@ -217,7 +228,7 @@ binary_sensor:
           then:
             - globals.set: {id: radar_press, value: "false"}
             - script.stop: hold_to_talk
-            - script.execute: radar_click
+            - script.execute: radar_click_later
 
 lvgl:
   pages:

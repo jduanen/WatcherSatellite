@@ -85,6 +85,10 @@ globals:
   - id: camera_describe_next
     type: bool
     initial_value: "false"
+  # A description request is waiting for HA (cleared to drop its answer)
+  - id: camera_describing
+    type: bool
+    initial_value: "false"
   # The Assistant pipeline to put back when leaving the Camera app
   - id: main_pipeline
     type: std::string
@@ -168,6 +172,7 @@ script:
       - lvgl.label.update: {id: camera_status, text: "Describing..."}
       - lvgl.widget.show: camera_status
       - script.execute: camera_describe_timeout
+      - globals.set: {id: camera_describing, value: "true"}
       - homeassistant.action:
           action: ai_task.generate_data
           data:
@@ -190,27 +195,53 @@ script:
                    'media_content_type': 'image/jpeg'}] }}
           capture_response: true
           response_template: "{{ response.data }}"
+          # Dropped if the app was left meanwhile (exit_app)
           on_success:
-            - script.stop: camera_describe_timeout
-            - lvgl.widget.hide: camera_status
-            - globals.set: {id: va_error, value: "false"}
-            - globals.set: {id: va_cancelled, value: "false"}
-            - globals.set: {id: va_replied, value: "false"}
-            - homeassistant.action:
-                action: assist_satellite.announce
-                data:
-                  preannounce: "false"
-                data_template:
-                  entity_id: >-
-                    {{ device_entities(device_id('${assistant_select}')) | select('match', 'assist_satellite[.]') | first }}
-                  message: !lambda return response["response"].as<std::string>();
+            - if:
+                condition:
+                  lambda: return id(camera_describing);
+                then:
+                  - globals.set: {id: camera_describing, value: "false"}
+                  - script.stop: camera_describe_timeout
+                  - lvgl.widget.hide: camera_status
+                  - globals.set: {id: va_error, value: "false"}
+                  - globals.set: {id: va_cancelled, value: "false"}
+                  - globals.set: {id: va_replied, value: "false"}
+                  - homeassistant.action:
+                      action: assist_satellite.announce
+                      data_template:
+                        # A template, so HA gets a bool (plain data is sent as strings)
+                        preannounce: "{{ false }}"
+                        entity_id: >-
+                          {{ device_entities(device_id('${assistant_select}')) | select('match', 'assist_satellite[.]') | first }}
+                        message: !lambda return response["response"].as<std::string>();
           on_error:
-            - script.stop: camera_describe_timeout
             - logger.log:
                 level: WARN
                 format: "Describe failed: %s"
                 args: [error.c_str()]
-            - lvgl.label.update: {id: camera_status, text: "Description failed"}
+            - if:
+                condition:
+                  lambda: return id(camera_describing);
+                then:
+                  - globals.set: {id: camera_describing, value: "false"}
+                  - script.stop: camera_describe_timeout
+                  - lvgl.label.update: {id: camera_status, text: "Description failed"}
+  # A wheel click, unless a second click makes it a double-click (launcher.yaml)
+  - id: camera_click_later
+    mode: restart
+    then:
+      - delay: ${double_click_ms}ms
+      - script.execute: camera_click
+  - id: !extend exit_app
+    then:
+      - globals.set: {id: camera_press, value: "false"}
+      - globals.set: {id: camera_describe_next, value: "false"}
+      - globals.set: {id: camera_describing, value: "false"}
+      - script.stop: camera_hold
+      - script.stop: camera_click_later
+      - script.stop: camera_describe_timeout
+      - lvgl.widget.hide: camera_status
   # The AI Task call has no timeout of its own
   - id: camera_describe_timeout
     mode: restart
@@ -246,7 +277,7 @@ binary_sensor:
           then:
             - globals.set: {id: camera_press, value: "false"}
             - script.stop: camera_hold
-            - script.execute: camera_click
+            - script.execute: camera_click_later
 
 lvgl:
   pages:
