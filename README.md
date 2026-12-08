@@ -287,7 +287,10 @@ LED, new chat, reboot, power off) works with the wheel and touch. The app
 launcher switches between the Assistant and the Aircraft tracker (radar,
 aircraft selection, details with adsbdb lookups). Battery level, charging
 status, power off, power on and the low-battery warning also work;
-automatic power off is not yet verified.
+automatic power off is not yet verified. Phase 7 (camera) in progress: the
+Camera app takes pictures at 416x416 or 640x480 and shows them on screen
+and in HA, and talks to the Assistant 2 pipeline; spoken photo
+descriptions are not yet verified.
 
 ### Using push-to-talk
 * hold the wheel button, speak, release
@@ -334,8 +337,23 @@ automatic power off is not yet verified.
 
 ### Camera app
 * click the wheel (or tap the screen) to take a picture; it is shown on
-  screen (cropped to a circle) and becomes HA's **Camera** entity. Hold the
-  wheel to talk; long-press the screen for the launcher.
+  screen (cropped to a circle) and becomes HA's **Camera** entity. Then it
+  is described: "Describing...", and the description appears on the reply
+  page and is spoken. Hold the wheel to talk; long-press the screen for the
+  launcher.
+* description: HA's `ai_task.generate_data` with the picture attached
+  (`ai_task_entity`, default `ai_task.ollama_multi_modal_ai_task`: an AI
+  Task using a vision model), spoken with `assist_satellite.announce` on
+  this device (`satellite_entity`, default
+  `assist_satellite.sensecap_watcher_assist_satellite`; uses the current
+  pipeline's TTS). The picture is read from `camera_entity` (default
+  `camera.sensecap_watcher_camera`). Override any of these under
+  `substitutions:` in the stub. Gives up after 90 s.
+* detail: HA's **Description Detail** select or Settings -> **Description**
+  (the same setting): Brief (one sentence), Normal (two or three) or
+  Detailed (under 120 words); kept across reboots
+* follow-up questions (hold to talk) go to the Assistant 2 pipeline, whose
+  conversation agent does not see the picture or its description
 * resolution: HA's **Camera Resolution** select (device configuration):
   416x416 (default) or 640x480; kept across reboots
 * assistant: the Camera app talks to the pipeline chosen in HA's
@@ -399,6 +417,8 @@ automatic power off is not yet verified.
     turn or button press turns it back on, and also acts as usual (e.g. a
     turn on the idle page changes the volume; holding the button talks). The
     screen stays on while the assistant is running.
+  - **Description**: Camera app picture description length (Brief /
+    Normal / Detailed), the same as HA's **Description Detail**
   - **Status LED**: same as the Status LED Indicator switch
   - **New chat**: forget the current conversation now
   - **Reboot**: press, then press again within 3 s (also a **Reboot** button

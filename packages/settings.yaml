@@ -1,5 +1,6 @@
 # Settings page: assistant (LLM pipeline), volume, brightness, status LED,
-# radar range, screen off delay, new chat, reboot, power off. Requires ui.yaml, voice.yaml, audio.yaml, led.yaml, input.yaml.
+# radar range, screen off delay, picture description detail, new chat,
+# reboot, power off. Requires ui.yaml, voice.yaml, audio.yaml, led.yaml, input.yaml.
 #
 # Open: from the app launcher (long-press the home screen). Navigate: turn the wheel to move focus,
 # press to select/edit (on a slider or roller, turn to change, press again to
@@ -235,6 +236,9 @@ lvgl:
               if (range_values[k] == id(radar_range))
                 lv_roller_set_selected(id(range_roller)->obj, k, LV_ANIM_OFF);
         - lambda: |-
+            lv_roller_set_selected(id(detail_roller)->obj,
+                                   id(description_detail).active_index().value_or(1), LV_ANIM_OFF);
+        - lambda: |-
             static const int timeout_values[] = {60, 180, 300, 0};
             for (int k = 0; k < 4; k++)
               if (timeout_values[k] == id(screen_timeout))
@@ -337,6 +341,26 @@ lvgl:
                     - lambda: |-
                         static const int timeout_values[] = {60, 180, 300, 0};
                         id(screen_timeout) = timeout_values[std::min<int>(lv_roller_get_selected(id(screen_roller)->obj), 3)];
+              - label:
+                  styles: sub_text
+                  text: "Description"
+              # Camera app picture descriptions; same as HA's Description Detail
+              - roller:
+                  id: detail_roller
+                  group: settings_group
+                  scroll_on_focus: true
+                  width: 160
+                  visible_row_count: 3
+                  options: ["Brief", "Normal", "Detailed"]
+                  text_color: 0xCCCCCC
+                  selected:
+                    bg_color: 0x00E5FF
+                    bg_opa: COVER
+                    text_color: 0x000000
+                  on_value:
+                    - select.set_index:
+                        id: description_detail
+                        index: !lambda return lv_roller_get_selected(id(detail_roller)->obj);
               - label:
                   styles: sub_text
                   text: "Radar range"

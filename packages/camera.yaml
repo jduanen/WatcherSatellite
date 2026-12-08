@@ -3,7 +3,11 @@
 # (io_expander). Pins from Seeed's BSP (sensecap-watcher.h).
 #
 # Camera app (launcher): click the wheel (or tap) to take a picture, which
-# is shown on screen; hold the wheel to talk. "Take Picture" in HA also takes
+# is shown on screen, described by HA's AI Task (a vision model) and spoken
+# through this device's assist satellite (announcement, so it plays with
+# the current pipeline's TTS) on the reply page; hold the wheel to talk.
+# Description length: HA's "Description Detail" select or Settings ->
+# "Description" (Brief / Normal / Detailed). "Take Picture" in HA also takes
 # one, and the last picture is HA's "Camera" entity. Resolution: HA's
 # "Camera Resolution" (416x416 or 640x480).
 #
@@ -19,6 +23,11 @@
 substitutions:
   # HA entity ID of this device's second pipeline select (Camera app)
   assistant2_select: select.sensecap_watcher_assistant_2
+  # HA entity IDs used to describe pictures: an AI Task with a vision model,
+  # this device's camera, and its assist satellite (speaks the description)
+  ai_task_entity: ai_task.ollama_multi_modal_ai_task
+  camera_entity: camera.sensecap_watcher_camera
+  satellite_entity: assist_satellite.sensecap_watcher_assist_satellite
 
 external_components:
   - source: ${adsb_source}
@@ -50,7 +59,14 @@ sscma:
   on_image:
     - lambda: id(himax_camera).draw_last(id(camera_page)->obj, 360);
     - lvgl.widget.hide: camera_status
+    - if:
+        condition:
+          lambda: return id(camera_describe_next);
+        then:
+          - globals.set: {id: camera_describe_next, value: "false"}
+          - script.execute: camera_describe
   on_capture_error:
+    - globals.set: {id: camera_describe_next, value: "false"}
     - lvgl.label.update: {id: camera_status, text: "Camera error"}
     - lvgl.widget.show: camera_status
 
@@ -64,6 +80,10 @@ esphome:
 globals:
   # Wheel button pressed on the camera page: click unless held 500 ms
   - id: camera_press
+    type: bool
+    initial_value: "false"
+  # The next picture was taken in the app: describe it
+  - id: camera_describe_next
     type: bool
     initial_value: "false"
   # The Assistant pipeline to put back when leaving the Camera app
@@ -85,6 +105,16 @@ select:
       # AT+SENSOR options: 1 = 416x416, 3 = 640x480
       - lambda: |-
           id(himax_camera).set_resolution(i == 1 ? 3 : 1);
+  # How long picture descriptions are (also Settings -> Description)
+  - platform: template
+    id: description_detail
+    name: Description Detail
+    icon: mdi:text-long
+    entity_category: config
+    options: ["Brief", "Normal", "Detailed"]
+    initial_option: "Normal"
+    optimistic: true
+    restore_value: true
 
 text_sensor:
   - platform: homeassistant
@@ -126,11 +156,63 @@ script:
           condition:
             lambda: return !id(himax_camera).is_capturing();
           then:
-            - lvgl.label.update:
-                id: camera_status
-                text: !lambda |-
-                  return std::string(id(himax_camera).capture() ? "Taking picture..." : "Camera not ready");
+            - lambda: |-
+                bool ok = id(himax_camera).capture();
+                id(camera_describe_next) = ok;
+                lv_label_set_text(id(camera_status), ok ? "Taking picture..." : "Camera not ready");
             - lvgl.widget.show: camera_status
+  # Describe the last picture (AI Task with the picture attached), then
+  # speak it as an announcement; voice.yaml shows it on the reply page
+  - id: camera_describe
+    mode: single
+    then:
+      - lvgl.label.update: {id: camera_status, text: "Describing..."}
+      - lvgl.widget.show: camera_status
+      - script.execute: camera_describe_timeout
+      - homeassistant.action:
+          action: ai_task.generate_data
+          data:
+            entity_id: ${ai_task_entity}
+            task_name: Describe picture
+            instructions: !lambda |-
+              static const char *const detail[] = {
+                "Describe this picture in one short sentence.",
+                "Describe this picture in two or three sentences.",
+                "Describe this picture in detail: the main subjects, the setting, "
+                "colours, any readable text and anything unusual, in under 120 words.",
+              };
+              size_t i = id(description_detail).active_index().value_or(1);
+              return std::string(detail[i < 3 ? i : 1]) +
+                     " Answer in plain sentences without lists or formatting; it will be read aloud.";
+          data_template:
+            attachments: "{{ [{'media_content_id': 'media-source://camera/${camera_entity}', 'media_content_type': 'image/jpeg'}] }}"
+          capture_response: true
+          response_template: "{{ response.data }}"
+          on_success:
+            - script.stop: camera_describe_timeout
+            - lvgl.widget.hide: camera_status
+            - globals.set: {id: va_error, value: "false"}
+            - globals.set: {id: va_cancelled, value: "false"}
+            - globals.set: {id: va_replied, value: "false"}
+            - homeassistant.action:
+                action: assist_satellite.announce
+                data:
+                  entity_id: ${satellite_entity}
+                  preannounce: "false"
+                  message: !lambda return response["response"].as<std::string>();
+          on_error:
+            - script.stop: camera_describe_timeout
+            - logger.log:
+                level: WARN
+                format: "Describe failed: %s"
+                args: [error.c_str()]
+            - lvgl.label.update: {id: camera_status, text: "Description failed"}
+  # The AI Task call has no timeout of its own
+  - id: camera_describe_timeout
+    mode: restart
+    then:
+      - delay: 90s
+      - lvgl.label.update: {id: camera_status, text: "No description"}
   - id: camera_hold
     mode: restart
     then:
