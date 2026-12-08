@@ -89,7 +89,7 @@ defined multi-modal model. In response, the device prints a description of
 the given image, as well as generating speech output.
 
 ![Example Camera Picture](./screenshots/camera_picture.gif)
-![Description of Example Camera Picture](./screenshots/camera_detail.gif)
+![Description of Example Camera Picture](./screenshots/camera_description.gif)
 
 * click the wheel (or tap the screen) to take a picture; it is shown on
   screen (cropped to a circle) and becomes HA's **Camera** entity. Then it
