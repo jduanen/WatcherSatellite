@@ -7,33 +7,6 @@ integration), with a wheel/touch UI.
 
 **TODO:** image of ???? here
 
-## Objectives, Features, and Development Approach
-
-* Objectives
-  - use a SenseCAP Watcher device as a Home Assistant Voice Satellite
-
-* Features
-  - don't use a wake word, just push-to-talk
-  - initially, just send queries to LLM via HA's Ollama integration, and get back responses
-    * make it do a full chat -- i.e., retain context between queries until no query is given for more than some amount of time
-
-* Approach
-  - use ESPHome and follow implementation approach of other HA Voice Satellites
-    * use HA's ESPHome Builder to manage the device's firmware
-  - start with generic ESP32-S3 and add voice components
-    * i2s_audio, microphone, speaker, voice_assistant, and (optionally) micro_wake_word
-  - initially, don't use the Himax chip and the camera
-    * see if we can use the Watcher binaries to add support for the camera
-  - make the WS2812 LED act as the led ring on other satellite types
-  - use the scroll wheel and touch display to navigate the UI
-  - make a UI that supports more than one top-level functions
-    * menu-based screens that allow navigation into nested pages, make selections, and return back up to the previous level
-  - the initial Top-Level Function is LLM chat (initially, the only function implemented)
-    * settings page for changing parameters
-      - select model to interact with
-      - set speaker volume output volume
-  - additional Top-Level Functions are TBD (with Aircraft Tracker as the first one)
-
 ## Operation
 
 **TODO:** image of device goes here
@@ -68,11 +41,11 @@ This device doesn't use a wake-word, but rather, a tap on the touchscreen
 or a (single) click of the scroll wheel is used to signal the start of a
 (speech-based) query to be issued to the currently selected LLM.
 
-![Assist Ready](./screenshots/assitant_ready.gif)
-![Assist Listening](./screenshots/assitant_listening.gif)
-![Assist Thinking](./screenshots/assitant_thinking.gif)
-![Assist Text Description](./screenshots/assitant_description.gif)
-![Assist Speaking](./screenshots/assitant_speaking.gif)
+![Assist Ready](./screenshots/assistant_ready.gif)
+![Assist Listening](./screenshots/assistant_listening.gif)
+![Assist Thinking](./screenshots/assistant_thinking.gif)
+![Assist Speaking](./screenshots/assistant_speaking.gif)
+![Assist Error](./screenshots/assistant_error.gif)
 
 * hold the wheel button, speak, release
   - release mutes the mic; HA's speech detection then ends the request
@@ -295,6 +268,33 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | Expander outputs | 8 SD power, 9 LCD power, 10 system power, 11 Himax power, 12 speaker amp, 14 Grove power, 15 battery ADC enable |
 | Expander inputs | 0 charging, 1 standby, 2 VBUS present, 3 wheel button, 4 SD detect, 5 touch INT |
 | Battery ADC | GPIO3 (divider 62k/20k), enabled by expander pin 15 |
+
+## Objectives, Features, and Development Approach
+
+* Objectives
+  - use a SenseCAP Watcher device as a Home Assistant Voice Satellite
+
+* Features
+  - don't use a wake word, just push-to-talk
+  - initially, just send queries to LLM via HA's Ollama integration, and get back responses
+    * make it do a full chat -- i.e., retain context between queries until no query is given for more than some amount of time
+
+* Approach
+  - use ESPHome and follow implementation approach of other HA Voice Satellites
+    * use HA's ESPHome Builder to manage the device's firmware
+  - start with generic ESP32-S3 and add voice components
+    * i2s_audio, microphone, speaker, voice_assistant, and (optionally) micro_wake_word
+  - initially, don't use the Himax chip and the camera
+    * see if we can use the Watcher binaries to add support for the camera
+  - make the WS2812 LED act as the led ring on other satellite types
+  - use the scroll wheel and touch display to navigate the UI
+  - make a UI that supports more than one top-level functions
+    * menu-based screens that allow navigation into nested pages, make selections, and return back up to the previous level
+  - the initial Top-Level Function is LLM chat (initially, the only function implemented)
+    * settings page for changing parameters
+      - select model to interact with
+      - set speaker volume output volume
+  - additional Top-Level Functions are TBD (with Aircraft Tracker as the first one)
 
 ## Directory Layout
 
