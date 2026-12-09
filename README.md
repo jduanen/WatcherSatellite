@@ -13,7 +13,8 @@ integration), with a wheel/touch UI.
 * Phase 8: wireless charging back
   - test out circuit
   - make model of back and print it
-* 
+* keep image content and allow for follow-up queries
+* add text input entities for (both the text and multi-modal models) so that the context added to queries can be modified in the HA GUI
 
 ## Operation
 
