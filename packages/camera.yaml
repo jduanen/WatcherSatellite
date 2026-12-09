@@ -7,7 +7,8 @@
 # through this device's assist satellite (announcement, so it plays with
 # the current pipeline's TTS) on the reply page; hold the wheel to talk.
 # Description length: HA's "Description Detail" select or Settings ->
-# "Description" (Brief / Normal / Detailed). "Take Picture" in HA also takes
+# "Description" (Brief / Normal / Detailed); each level's instructions are
+# HA's "Description Instructions ..." texts. "Take Picture" in HA also takes
 # one, and the last picture is HA's "Camera" entity. Resolution: HA's
 # "Camera Resolution" (416x416 or 640x480).
 #
@@ -119,6 +120,36 @@ select:
     optimistic: true
     restore_value: true
 
+# The description instructions for each detail level, editable in HA. Not
+# restored: every boot starts from these defaults.
+text:
+  - platform: template
+    id: describe_brief
+    name: Description Instructions Brief
+    icon: mdi:text-short
+    entity_category: config
+    mode: text
+    optimistic: true
+    initial_value: "Describe this picture in one short sentence."
+  - platform: template
+    id: describe_normal
+    name: Description Instructions Normal
+    icon: mdi:text
+    entity_category: config
+    mode: text
+    optimistic: true
+    initial_value: "Describe this picture in two or three sentences."
+  - platform: template
+    id: describe_detailed
+    name: Description Instructions Detailed
+    icon: mdi:text-long
+    entity_category: config
+    mode: text
+    optimistic: true
+    initial_value: >-
+      Describe this picture in detail: the main subjects, the setting,
+      colours, any readable text and anything unusual, in under 120 words.
+
 text_sensor:
   - platform: homeassistant
     id: ha_pipeline2
@@ -179,14 +210,9 @@ script:
             entity_id: ${ai_task_entity}
             task_name: Describe picture
             instructions: !lambda |-
-              static const char *const detail[] = {
-                "Describe this picture in one short sentence.",
-                "Describe this picture in two or three sentences.",
-                "Describe this picture in detail: the main subjects, the setting, "
-                "colours, any readable text and anything unusual, in under 120 words.",
-              };
               size_t i = id(description_detail).active_index().value_or(1);
-              return std::string(detail[i < 3 ? i : 1]) +
+              auto *t = i == 0 ? id(describe_brief) : i == 2 ? id(describe_detailed) : id(describe_normal);
+              return t->state +
                      " Answer in plain sentences without lists or formatting; it will be read aloud.";
           data_template:
             attachments: >-

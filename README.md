@@ -115,6 +115,11 @@ the given image, as well as generating speech output.
 * detail: HA's **Description Detail** select or Settings -> **Description**
   (the same setting): Brief (one sentence), Normal (two or three) or
   Detailed (under 120 words); kept across reboots
+* instructions: the text sent with the picture for each detail level is
+  HA's **Description Instructions Brief / Normal / Detailed** (device
+  configuration, up to 255 characters; "Answer in plain sentences..." is
+  always appended). Edits apply to the next description; every reboot
+  puts back the defaults
 * follow-up questions (hold to talk) go to the Assistant 2 pipeline, whose
   conversation agent does not see the picture or its description
 * resolution: HA's **Camera Resolution** select (device configuration):
@@ -324,7 +329,7 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `packages/launcher.yaml` | App launcher (Assistant / Camera / Aircraft / Settings) and the remembered home app |
 | `packages/aircraft.yaml` | Aircraft tracker app: polls the ADS-B receiver, radar page |
 | `components/adsb/` | ESPHome external component: parses `aircraft.json`, distances/bearings, draws the radar blips |
-| `packages/camera.yaml` | Camera app; Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button, **Camera Resolution** select, Assistant 2 pipeline switching (Phase 7A) |
+| `packages/camera.yaml` | Camera app; Himax AI chip + camera on SPI2: power/reset/sync pins, HA **Camera** entity, **Take Picture** button, **Camera Resolution** select, **Description Instructions** texts, Assistant 2 pipeline switching (Phase 7A) |
 | `components/sscma/` | ESPHome external component: Seeed SSCMA AT protocol over SPI to the Himax (>= 4 ms between transfers); each picture takes two frames and drops the first, which the chip buffered after the previous request; still JPEG pictures as an ESPHome camera, shown in LVGL via the ESP32-S3 ROM JPEG decoder |
 | `secrets.yaml.example` | Template for a local, git-ignored `secrets.yaml` |
 | `snapshot.yaml` | `dev.yaml` plus the screenshot sequence: dumps every display page over USB |
