@@ -120,8 +120,15 @@ the given image, as well as generating speech output.
   configuration, up to 255 characters; "Answer in plain sentences..." is
   always appended). Edits apply to the next description; every reboot
   puts back the defaults
-* follow-up questions (hold to talk) go to the Assistant 2 pipeline, whose
-  conversation agent does not see the picture or its description
+* follow-up questions (hold to talk) about a described picture: the Assist
+  pipeline only turns speech into text. The device then stops that request
+  and ignores its reply. The question goes to the same AI Task, with the
+  picture attached again and the conversation so far (the description and
+  earlier questions and answers, about the last 3000 characters). The answer
+  is shown and spoken like the description. A new picture starts a new
+  conversation.
+  - before the first description, talking goes to the Assistant 2 pipeline,
+    whose conversation agent does not see the picture
 * resolution: HA's **Camera Resolution** select (device configuration):
   416x416 (default) or 640x480; kept across reboots
 * assistant: the Camera app talks to the pipeline chosen in HA's

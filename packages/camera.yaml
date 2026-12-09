@@ -58,12 +58,15 @@ sscma:
   sync_pin: {tca9555: io_expander, number: 6, mode: INPUT}
   on_image:
     - lambda: id(himax_camera).draw_last(id(camera_page)->obj, 360);
+    # A new picture starts a new conversation
+    - lambda: id(picture_chat).clear();
     - lvgl.widget.hide: camera_status
     - if:
         condition:
           lambda: return id(camera_describe_next);
         then:
           - globals.set: {id: camera_describe_next, value: "false"}
+          - lambda: id(camera_question).clear();
           - script.execute: camera_describe
   on_capture_error:
     - globals.set: {id: camera_describe_next, value: "false"}
@@ -90,6 +93,13 @@ globals:
   - id: camera_describing
     type: bool
     initial_value: "false"
+  # The conversation about the current picture: its description, then each
+  # follow-up question and answer. Empty: no described picture to ask about.
+  - id: picture_chat
+    type: std::string
+  # The follow-up question being answered; empty while describing
+  - id: camera_question
+    type: std::string
   # The Assistant pipeline to put back when leaving the Camera app
   - id: main_pipeline
     type: std::string
@@ -195,12 +205,16 @@ script:
                 id(camera_describe_next) = ok;
                 lv_label_set_text(id(camera_status), ok ? "Taking picture..." : "Camera not ready");
             - lvgl.widget.show: camera_status
-  # Describe the last picture (AI Task with the picture attached), then
-  # speak it as an announcement; voice.yaml shows it on the reply page
+  # Describe the last picture (AI Task with the picture attached), or answer
+  # the follow-up question in camera_question about it, then speak it as an
+  # announcement; voice.yaml shows it on the reply page
   - id: camera_describe
     mode: single
     then:
-      - lvgl.label.update: {id: camera_status, text: "Describing..."}
+      - lvgl.label.update:
+          id: camera_status
+          text: !lambda |-
+            return std::string(id(camera_question).empty() ? "Describing..." : "Answering...");
       - lvgl.widget.show: camera_status
       - script.execute: camera_describe_timeout
       - globals.set: {id: camera_describing, value: "true"}
@@ -210,10 +224,14 @@ script:
             entity_id: ${ai_task_entity}
             task_name: Describe picture
             instructions: !lambda |-
-              size_t i = id(description_detail).active_index().value_or(1);
-              auto *t = i == 0 ? id(describe_brief) : i == 2 ? id(describe_detailed) : id(describe_normal);
-              return t->state +
-                     " Answer in plain sentences without lists or formatting; it will be read aloud.";
+              const char *tail = " Answer in plain sentences without lists or formatting; it will be read aloud.";
+              if (id(camera_question).empty()) {
+                size_t i = id(description_detail).active_index().value_or(1);
+                auto *t = i == 0 ? id(describe_brief) : i == 2 ? id(describe_detailed) : id(describe_normal);
+                return t->state + tail;
+              }
+              return "You are answering questions about the attached picture. The conversation so far:\n" +
+                     id(picture_chat) + "\nAnswer this question: " + id(camera_question) + tail;
           data_template:
             attachments: >-
               {{ [{'media_content_id': 'media-source://camera/' ~
@@ -230,6 +248,22 @@ script:
                   - globals.set: {id: camera_describing, value: "false"}
                   - script.stop: camera_describe_timeout
                   - lvgl.widget.hide: camera_status
+                  # Add to the conversation about the picture, keeping the
+                  # description and the latest questions (about 3000 chars)
+                  - lambda: |-
+                      std::string a = response["response"].as<std::string>();
+                      std::string &chat = id(picture_chat);
+                      if (id(camera_question).empty()) {
+                        chat = "Your description of the picture: " + a;
+                      } else if (!chat.empty()) {   // not a new picture meanwhile
+                        chat += "\nQuestion: " + id(camera_question) + "\nYour answer: " + a;
+                        while (chat.size() > 3000) {
+                          size_t s = chat.find("\nQuestion: ");
+                          size_t n = chat.find("\nQuestion: ", s + 1);
+                          if (n == std::string::npos) break;
+                          chat.erase(s, n - s);
+                        }
+                      }
                   - globals.set: {id: va_error, value: "false"}
                   - globals.set: {id: va_cancelled, value: "false"}
                   - globals.set: {id: va_replied, value: "false"}
@@ -252,7 +286,10 @@ script:
                 then:
                   - globals.set: {id: camera_describing, value: "false"}
                   - script.stop: camera_describe_timeout
-                  - lvgl.label.update: {id: camera_status, text: "Description failed"}
+                  - lvgl.label.update:
+                      id: camera_status
+                      text: !lambda |-
+                        return std::string(id(camera_question).empty() ? "Description failed" : "Answer failed");
   # A wheel click, unless a second click makes it a double-click (launcher.yaml)
   - id: camera_click_later
     mode: restart
@@ -273,7 +310,10 @@ script:
     mode: restart
     then:
       - delay: 90s
-      - lvgl.label.update: {id: camera_status, text: "No description"}
+      - lvgl.label.update:
+          id: camera_status
+          text: !lambda |-
+            return std::string(id(camera_question).empty() ? "No description" : "No answer");
   - id: camera_hold
     mode: restart
     then:
@@ -285,6 +325,23 @@ script:
             - script.execute: va_cancel
           else:
             - script.execute: va_talk
+
+# Follow-up questions in the Camera app, once a picture has been described:
+# the voice request is only used for speech-to-text. When the transcript
+# arrives the request is stopped (its own reply is ignored) and the question
+# goes to the AI Task with the picture and the conversation so far.
+voice_assistant:
+  on_stt_end:
+    - if:
+        condition:
+          lambda: |-
+            return !x.empty() && id(home_app) == 2 && !id(in_launcher) &&
+                   !id(picture_chat).empty() && !id(va_cancelled);
+        then:
+          - logger.log: "Picture follow-up question"
+          - lambda: id(camera_question) = x;
+          - script.execute: va_cancel
+          - script.execute: camera_describe
 
 binary_sensor:
   # On the camera page: click = take a picture, hold = talk
