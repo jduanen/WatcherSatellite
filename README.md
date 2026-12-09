@@ -7,9 +7,17 @@ integration), with a wheel/touch UI.
 
 ![SeeedStudio SenseCAP Watcher](./assets/SeeedStudioSenseCapWatcher.png)
 
+## TBD
+
+* Phase 6B: figure out what other App to add
+* Phase 8: wireless charging back
+  - test out circuit
+  - make model of back and print it
+* 
+
 ## Operation
 
-**TODO:** image of device goes here
+![SeeedStudio SenseCAP Watcher](./assets/SeeedStudioSenseCapWatcher.png)
 
 ### App Launcher
 
@@ -456,7 +464,7 @@ are in `screenshots/`.
 
 ### Phase 6: Add Additional Top-Level Functions
 
-#### Phase 6A: Aircfraft Tracker
+#### Phase 6A: Aircraft Tracker
 
 * show "radar" screen with range rings and aircraft icons
   - icons provide indication of things like the type, direction, altitude, and speed of each ADS-B vehicle along with it's callsign
@@ -488,3 +496,5 @@ This is a hardware-only task and shouldn't require any changes (or even awarenes
   - https://github.com/Seeed-Studio/OSHW-SenseCAP-Watcher
 * SeeedStudio documentation
   - https://wiki.seeedstudio.com/watcher
+* SeeedStudio github repo
+  - https://github.com/Seeed-Studio/SenseCAP-Watcher-Firmware
