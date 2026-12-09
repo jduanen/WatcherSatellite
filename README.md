@@ -215,6 +215,9 @@ options for all of the apps to be selected.
     in HA)
   - **Power off**: press, then press again within 3 s
 * on the idle page, turning the wheel changes the volume
+* touchscreen: HA's **Touchscreen** switch (device configuration, kept across
+  reboots; on by default). When off, touches are ignored, including tap to
+  talk and waking the screen; the wheel works as usual.
 * HA requirements for **Assistant**
   - ESPHome integration → device → Configure: enable **Allow the device to
     perform Home Assistant actions**
@@ -325,7 +328,7 @@ From SeeedStudio's BSP in `SenseCAP-Watcher-Firmware/components/sensecap-watcher
 | `dev.yaml` | Same as the stub but includes `packages/` from the local checkout (local validate/flash) |
 | `packages/watcher.yaml` | Includes all the packages below; the only file the stub and `dev.yaml` reference |
 | `packages/board.yaml` | ESP32-S3, PSRAM, I2C/SPI buses, IO expander, power rails, backlight |
-| `packages/display.yaml` | Round QSPI display, SPD2010 touch, LVGL |
+| `packages/display.yaml` | Round QSPI display, SPD2010 touch (HA **Touchscreen** switch), LVGL |
 | `packages/input.yaml` | Rotary wheel (`wheel` sensor) and wheel button (`wheel_button`) |
 | `packages/led.yaml` | WS2812 status LED (`status_led`), "Status LED Indicator" enable switch, `led_show` script |
 | `packages/audio.yaml` | ES7243E mic ADC, ES8311 speaker DAC, shared I2S bus, mic (`va_mic`), speaker (`va_speaker`), amp power, "Media Player" (`va_media`) that plays replies and owns the volume |

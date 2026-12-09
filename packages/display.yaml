@@ -31,3 +31,33 @@ lvgl:
   buffer_size: 25%
   bg_color: 0x000000
   # pages and styles: ui.yaml
+
+# HA "Touchscreen" switch: when off, LVGL ignores touches (the wheel still
+# works, and touches no longer wake the screen). Kept across reboots.
+switch:
+  - platform: template
+    id: touch_enabled
+    name: Touchscreen
+    icon: mdi:gesture-tap
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - script.execute: apply_touch
+    on_turn_off:
+      - script.execute: apply_touch
+
+script:
+  - id: apply_touch
+    then:
+      - lambda: |-
+          for (lv_indev_t *i = lv_indev_get_next(nullptr); i != nullptr; i = lv_indev_get_next(i))
+            if (lv_indev_get_type(i) == LV_INDEV_TYPE_POINTER)
+              lv_indev_enable(i, id(touch_enabled).state);
+
+esphome:
+  on_boot:
+    # The restored state, once LVGL has its input devices
+    - priority: -100
+      then:
+        - script.execute: apply_touch
