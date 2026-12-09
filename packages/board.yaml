@@ -16,6 +16,16 @@ esphome:
     - priority: 850
       then:
         - lambda: |-
+            // After a cold start (power-on reset) the panel stays black even
+            // with the power-cycle below, but a reset with the board already
+            // powered works. So hold system power (expander pin 10, kept
+            // across a restart) and restart once.
+            if (esp_reset_reason() == ESP_RST_POWERON) {
+              id(io_expander).pin_mode(10, gpio::FLAG_OUTPUT);
+              id(io_expander).digital_write(10, true);
+              delay(100);
+              esp_restart();
+            }
             id(io_expander).pin_mode(9, gpio::FLAG_OUTPUT);
             id(io_expander).digital_write(9, false);
             delay(100);
