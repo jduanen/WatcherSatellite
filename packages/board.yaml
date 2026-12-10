@@ -30,7 +30,7 @@ esphome:
             id(io_expander).digital_write(9, false);
             delay(100);
             id(io_expander).digital_write(9, true);
-            delay(100);
+            delay(300);   // 100 ms was sometimes too short (display.yaml)
 
 esp32:
   variant: esp32s3

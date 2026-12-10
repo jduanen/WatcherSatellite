@@ -61,3 +61,22 @@ esphome:
     - priority: -100
       then:
         - script.execute: apply_touch
+    # Display and touch are one chip (SPD2010). If touch couldn't read its
+    # firmware version, the chip wasn't ready at boot and the screen stays
+    # black (backlight on): restart, which power-cycles the panel again
+    # (board.yaml). At most 3 tries in a row; the count survives restarts.
+    - priority: -100
+      then:
+        - lambda: |-
+            static RTC_NOINIT_ATTR uint32_t magic, tries;
+            if (magic != 0x5350D201) { magic = 0x5350D201; tries = 0; }
+            if (!id(watcher_touch)->is_failed()) {
+              tries = 0;
+            } else if (tries < 3) {
+              tries++;
+              ESP_LOGE("display", "Display panel not responding, restarting (try %u of 3)", (unsigned) tries);
+              delay(100);
+              esp_restart();
+            } else {
+              ESP_LOGE("display", "Display panel still not responding after 3 restarts");
+            }
